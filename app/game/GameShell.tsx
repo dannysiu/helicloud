@@ -5,7 +5,7 @@ import { gardenAudio } from "./audio";
 import { ACHIEVEMENTS, CARGO, POWER_UPS, dateSeed } from "./config";
 import { emitGame, onGame } from "./events";
 import { CREATURES, MISSIONS, PLANTS } from "./missions";
-import { applyRun, exportSave, importSave, loadSave, writeSave } from "./save";
+import { applyRun, DEFAULT_SAVE, exportSave, importSave, loadSave, writeSave } from "./save";
 import type { AppScreen, ControlMode, Difficulty, GameMode, PowerUpId, RunSummary, SaveData, StartRunOptions } from "./types";
 
 type Hud = { score: number; distance: number; fruit: number; integrity: number; power: PowerUpId; charges: number; cargo: string; objective: string; wind: string };
@@ -37,7 +37,7 @@ function missionSeed(id: string): number {
 export default function GameShell() {
   const canvasHost = useRef<HTMLDivElement>(null);
   const gameRef = useRef<{ destroy: (removeCanvas: boolean, noReturn?: boolean) => void } | null>(null);
-  const [save, setSave] = useState<SaveData>(() => loadSave());
+  const [save, setSave] = useState<SaveData>(() => structuredClone(DEFAULT_SAVE));
   const [screen, setScreen] = useState<AppScreen>("home");
   const [loading, setLoading] = useState(7);
   const [loaded, setLoaded] = useState(false);
@@ -57,6 +57,12 @@ export default function GameShell() {
     setSave(next);
     writeSave(next);
     gardenAudio.configure(next);
+  }, []);
+
+  useEffect(() => {
+    const localSave = loadSave();
+    setSave(localSave);
+    gardenAudio.configure(localSave);
   }, []);
 
   useEffect(() => {
