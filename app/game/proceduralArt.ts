@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
-import { getSeasonalLevel } from "./seasonal";
-import type { SeasonalId } from "./types";
+import { getThemeRoute } from "./themedRoutes";
+import type { PowerUpId, ThemeRouteId } from "./types";
 
 export const INK = 0x28453f;
 export const PAPER = 0xfff8e7;
@@ -42,33 +42,42 @@ export function createCourier(scene: Phaser.Scene, theme: string, colorblind: bo
   return container;
 }
 
-export function createBackdrop(scene: Phaser.Scene, night = false, seasonalId?: SeasonalId): Phaser.GameObjects.Container[] {
-  const palettes: Partial<Record<SeasonalId, [number, number, number]>> = {
+export function createBackdrop(scene: Phaser.Scene, night = false, routeId?: ThemeRouteId): Phaser.GameObjects.Container[] {
+  const palettes: Partial<Record<ThemeRouteId, [number, number, number]>> = {
     halloween: [0x241d46, 0x64466f, 0xf4d99c],
     "july-fourth": [0x6fb3df, 0xf2d2b7, 0xfff1c2],
     christmas: [0x88c6d7, 0xd8edf0, 0xfff8dc],
     "spring-hop": [0xb8e1df, 0xf4cfda, 0xffe77a],
     "new-year": [0x171c4a, 0x493c78, 0xf8db71],
+    "arcane-academy": [0x51466f, 0x9b83a8, 0xf3d77f],
+    "baker-street": [0x788881, 0xafa68f, 0xf0d89d],
+    "sky-fellowship": [0x78a997, 0xa6b98f, 0xf4d070],
+    "clockwork-tomorrow": [0x508ba3, 0x87afba, 0xf1c96b],
+    "cursed-current": [0x263c4b, 0x496d72, 0x8fe3cf],
+    "jade-apothecary": [0x9dcfbd, 0xe7d5b0, 0xf4ce73],
+    "soulblade-city": [0x2f365d, 0x73556d, 0xe6d6b8],
+    "slime-realm": [0x77cad1, 0x9fd7b0, 0xffdc74],
+    "psychic-skyline": [0x353563, 0x766ba2, 0xd6aee8],
   };
-  const palette = seasonalId ? palettes[seasonalId] : undefined;
+  const palette = routeId ? palettes[routeId] : undefined;
   const skyColor = palette?.[0] ?? (night ? 0x293a62 : 0xbddedf);
   const washColor = palette?.[1] ?? (night ? 0x685c83 : 0xf5d9ad);
   const lightColor = palette?.[2] ?? (night ? 0xf4e7c6 : 0xf5c761);
   const sky = scene.add.rectangle(640, 360, 1280, 720, skyColor).setDepth(-30);
   const wash = scene.add.rectangle(640, 575, 1280, 290, washColor, 0.55).setDepth(-29);
-  const sun = scene.add.circle(1050, 135, seasonalId === "new-year" || seasonalId === "halloween" || night ? 42 : 58, lightColor, 0.72).setDepth(-28);
+  const sun = scene.add.circle(1050, 135, routeId === "new-year" || routeId === "halloween" || night ? 42 : 58, lightColor, 0.72).setDepth(-28);
   const layers: Phaser.GameObjects.Container[] = [];
   for (let layerIndex = 0; layerIndex < 3; layerIndex += 1) {
     const layer = scene.add.container(0, 0).setDepth(-25 + layerIndex * 3);
     for (let i = 0; i < 7; i += 1) {
       const x = i * 230 + layerIndex * 80;
       const y = 130 + ((i * 83 + layerIndex * 117) % 330);
-      if (seasonalId && layerIndex < 2 && i % 2 === layerIndex) {
-        const level = getSeasonalLevel(seasonalId);
-        const symbol = scene.add.text(x, y - 55, level?.sights[(i + layerIndex) % (level?.sights.length ?? 1)] ?? "✦", {
-          fontFamily: "Apple Color Emoji, Segoe UI Emoji, sans-serif", fontSize: layerIndex ? "31px" : "23px",
-        }).setOrigin(0.5).setAlpha(layerIndex ? 0.72 : 0.42);
-        layer.add(symbol);
+      if (routeId && layerIndex < 2 && i % 2 === layerIndex && scene.textures.exists("route-atlas")) {
+        const route = getThemeRoute(routeId);
+        if (route) {
+          const art = createAtlasCell(scene, x, y - 42, route.artCell, 115 + layerIndex * 35).setAlpha(layerIndex ? 0.38 : 0.18);
+          layer.add(art);
+        }
       }
       if (layerIndex < 2) {
         const cloud = scene.add.graphics({ x, y });
@@ -87,15 +96,29 @@ export function createBackdrop(scene: Phaser.Scene, night = false, seasonalId?: 
   return [scene.add.container(0, 0, [sky, wash, sun]), ...layers];
 }
 
-export function addSeasonalDecoration(scene: Phaser.Scene, x: number, y: number, seasonalId: SeasonalId, variant: number): Phaser.GameObjects.Container {
-  const level = getSeasonalLevel(seasonalId);
-  const container = scene.add.container(x, y);
-  const halo = scene.add.circle(0, 1, 27, PAPER, 0.55).setStrokeStyle(3, INK, 0.18);
-  const symbol = scene.add.text(0, 0, level?.sights[variant % (level?.sights.length ?? 1)] ?? "✦", {
-    fontFamily: "Apple Color Emoji, Segoe UI Emoji, sans-serif", fontSize: "38px",
-  }).setOrigin(0.5);
-  container.add([halo, symbol]);
-  return container;
+function createAtlasCell(scene: Phaser.Scene, x: number, y: number, cell: number, size: number): Phaser.GameObjects.Image {
+  const texture = scene.textures.get("route-atlas").getSourceImage() as HTMLImageElement;
+  const cellWidth = texture.width / 4;
+  const cellHeight = texture.height / 4;
+  const column = cell % 4;
+  const row = Math.floor(cell / 4);
+  return scene.add.image(x, y, "route-atlas").setCrop(column * cellWidth, row * cellHeight, cellWidth, cellHeight).setDisplaySize(size, size);
+}
+
+export function addRouteDecoration(scene: Phaser.Scene, x: number, y: number, routeId: ThemeRouteId, size = 145): Phaser.GameObjects.Image {
+  const route = getThemeRoute(routeId);
+  return createAtlasCell(scene, x, y, route?.artCell ?? 15, size);
+}
+
+export function addPowerUpArt(scene: Phaser.Scene, x: number, y: number, powerId: PowerUpId, size = 88): Phaser.GameObjects.Image {
+  const texture = scene.textures.get("route-atlas").getSourceImage() as HTMLImageElement;
+  const cellWidth = texture.width / 4;
+  const cellHeight = texture.height / 4;
+  const segment = powerId === "tailwind" ? 0 : powerId === "bubble-bloom" ? 1 : 2;
+  const segmentWidth = cellWidth / 3;
+  return scene.add.image(x, y, "route-atlas")
+    .setCrop(2 * cellWidth + segment * segmentWidth, 3 * cellHeight, segmentWidth, cellHeight)
+    .setDisplaySize(size * 0.55, size);
 }
 
 export function createIsland(scene: Phaser.Scene, x: number, y: number, width: number, top: boolean, variant: number): Phaser.GameObjects.Container {

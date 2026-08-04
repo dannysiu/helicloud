@@ -26,6 +26,15 @@ export const MUSIC_TRACKS: Record<MusicTrackId, MusicTrack> = {
   "o-christmas-tree": { id: "o-christmas-tree", name: "O Christmas Tree", mood: "Warm", credit: "Traditional German melody · new in-game arrangement", bpm: 94, wave: "sine", melody: [67,R,72,72,72,74,76,R,76,76,74,76,77,R,71,74,72,R], bass: [48,53,55,48] },
   "we-wish-you": { id: "we-wish-you", name: "We Wish You a Merry Christmas", mood: "Cheerful", credit: "Traditional English carol · new in-game arrangement", bpm: 122, wave: "triangle", melody: [60,65,65,67,65,64,62,62,62,67,67,69,67,65,64,60,60,69,69,70,69,67,65,62], bass: [48,53,55,48] },
   "silent-night": { id: "silent-night", name: "Silent Night", mood: "Peaceful", credit: "Franz Xaver Gruber & Joseph Mohr (1818) · new in-game arrangement", bpm: 68, wave: "sine", melody: [67,R,69,67,64,R,67,R,69,67,64,R,74,R,74,71,R,R,72,R,72,67,R,R], bass: [48,55,53,48] },
+  "arcane-whimsy": { id: "arcane-whimsy", name: "Arcane Whimsy", mood: "Magical", credit: "Original in-game composition", bpm: 104, wave: "sine", melody: [72,76,79,83,81,79,76,R,74,77,81,84,83,79,76,R], bass: [48,52,45,55] },
+  "fogbound-clues": { id: "fogbound-clues", name: "Fogbound Clues", mood: "Detective", credit: "Original in-game composition", bpm: 92, wave: "triangle", melody: [64,R,67,70,69,67,63,R,64,71,68,67,65,R,62,R], bass: [40,43,45,39] },
+  "sky-fellowship": { id: "sky-fellowship", name: "Fellowship Overture", mood: "Epic", credit: "Original in-game composition", bpm: 116, wave: "triangle", melody: [60,67,72,76,74,72,67,R,62,69,74,77,76,74,69,R], bass: [36,43,41,45] },
+  "clockwork-tomorrow": { id: "clockwork-tomorrow", name: "Clockwork Tomorrow", mood: "Time-bending", credit: "Original in-game composition", bpm: 126, wave: "square", melody: [72,76,79,75,81,79,76,72,74,77,80,76,83,80,77,74], bass: [48,51,50,46] },
+  "cursed-current": { id: "cursed-current", name: "Cursed Current", mood: "Supernatural", credit: "Original in-game composition", bpm: 132, wave: "sawtooth", melody: [69,72,68,75,71,68,65,R,70,73,69,76,72,69,66,R], bass: [45,44,41,46] },
+  "jade-apothecary": { id: "jade-apothecary", name: "Jade Apothecary", mood: "Curious", credit: "Original in-game composition", bpm: 98, wave: "sine", melody: [72,74,77,81,79,77,74,R,69,72,76,79,77,76,72,R], bass: [48,53,50,55] },
+  "moonlit-soulblade": { id: "moonlit-soulblade", name: "Moonlit Soulblade", mood: "Spirit-lit", credit: "Original in-game composition", bpm: 120, wave: "triangle", melody: [69,76,72,81,79,76,72,R,67,74,71,79,77,74,71,R], bass: [45,52,43,50] },
+  "dragon-slime-parade": { id: "dragon-slime-parade", name: "Dragon Slime Parade", mood: "Bouncy", credit: "Original in-game composition", bpm: 136, wave: "sine", melody: [72,76,79,84,83,79,76,74,77,81,86,84,81,77,74,72], bass: [48,55,53,50] },
+  "psychic-skyline": { id: "psychic-skyline", name: "Psychic Skyline", mood: "Electric", credit: "Original in-game composition", bpm: 128, wave: "sine", melody: [71,74,78,83,81,78,74,R,69,73,76,81,80,76,73,R], bass: [47,50,45,52] },
 };
 
 export const NORMAL_MUSIC: MusicTrackId[] = ["cloud-drift", "rotor-rush", "moonlit-mail"];

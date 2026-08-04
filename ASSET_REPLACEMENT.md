@@ -1,6 +1,8 @@
 # Cloudgarden Courier asset replacement guide
 
-The game ships with complete procedural artwork and synthesized audio, so every entry in `public/assets/manifest.json` may remain `null`. Custom files are optional.
+The game ships with complete procedural artwork, an original illustrated themed-route atlas, and synthesized audio. Custom files are optional.
+
+`public/assets/route-sprite-atlas.png` is the 4 × 4 transparent sprite atlas used by seasonal, Storybook Legends, Animated Dreamways, and the three new collectible power-ups. It was generated specifically for Helicloud with OpenAI image generation on August 3, 2026, background-matted locally, and contains no third-party franchise artwork.
 
 ## Artwork format
 

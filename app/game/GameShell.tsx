@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gardenAudio } from "./audio";
-import { ACHIEVEMENTS, CARGO, POWER_UPS, dateSeed } from "./config";
+import { ACHIEVEMENTS, CARGO, POWER_UP_IDEAS, POWER_UPS, dateSeed } from "./config";
 import { emitGame, onGame } from "./events";
 import {
   googleAuthMessage,
@@ -14,8 +14,8 @@ import {
 import { CREATURES, MISSIONS, PLANTS } from "./missions";
 import { MUSIC_TRACKS, NORMAL_MUSIC } from "./music";
 import { applyRun, exportSave, importSave, loadSave, writeSave } from "./save";
-import { getSeasonalLevel, SEASONAL_LEVELS } from "./seasonal";
-import type { AppScreen, ChristmasMusicId, ControlMode, Difficulty, GameMode, MusicTrackId, NormalMusicId, PowerUpId, RunSummary, SaveData, SeasonalId, StartRunOptions } from "./types";
+import { ALL_THEME_ROUTES, ANIME_LEVELS, getThemeRoute, STORYBOOK_LEVELS, type ThemeRoute } from "./themedRoutes";
+import type { AppScreen, ChristmasMusicId, ControlMode, Difficulty, GameMode, MusicTrackId, NormalMusicId, PowerUpId, RunSummary, SaveData, SpeedMode, ThemeRouteId, StartRunOptions } from "./types";
 
 type Hud = { score: number; distance: number; fruit: number; integrity: number; power: PowerUpId; charges: number; cargo: string; objective: string; wind: string };
 
@@ -32,6 +32,8 @@ const HANGAR = {
   trails: [["pollen", "Pollen Trail"], ["stardust", "Stardust Trail"], ["rainbow-dew", "Rainbow Dew"]],
   themes: [["spring", "Spring Skies"], ["summer", "Summer Storms"], ["aurora", "Aurora Season"]],
 } as const;
+
+const SEASONAL_ROUTES = ALL_THEME_ROUTES.filter((route) => route.collection === "Seasonal Skyways");
 
 function totalStars(save: SaveData): number {
   return Object.values(save.stars).reduce((sum, stars) => sum + stars, 0);
@@ -56,7 +58,7 @@ export default function GameShell() {
   const [result, setResult] = useState<RunSummary | null>(null);
   const [lastRun, setLastRun] = useState<StartRunOptions | null>(null);
   const [tutorialPage, setTutorialPage] = useState(-1);
-  const [modal, setModal] = useState<"save" | "help" | null>(null);
+  const [modal, setModal] = useState<"save" | "help" | "powerups" | "attributions" | null>(null);
   const [saveCode, setSaveCode] = useState("");
   const [importMessage, setImportMessage] = useState("");
   const [settingsTab, setSettingsTab] = useState<"play" | "audio" | "access">("play");
@@ -139,19 +141,21 @@ export default function GameShell() {
     return () => unsubs.forEach((fn) => fn());
   }, [finishRun]);
 
-  const startRun = async (mode: GameMode, missionId?: string, seasonalId?: SeasonalId) => {
+  const startRun = async (mode: GameMode, missionId?: string, routeId?: ThemeRouteId) => {
     await gardenAudio.unlock();
-    const seasonal = mode === "seasonal" ? getSeasonalLevel(seasonalId) : undefined;
-    const musicTrack = seasonal?.id === "christmas" ? save.christmasMusic : seasonal?.music[0] ?? save.normalMusic;
+    const route = routeId ? getThemeRoute(routeId) : undefined;
+    const musicTrack = route?.id === "christmas" ? save.christmasMusic : route?.music[0] ?? save.normalMusic;
     gardenAudio.setTrack(musicTrack);
     setActiveTrack(musicTrack);
     const options: StartRunOptions = {
       mode,
       missionId,
-      seasonalId,
+      routeId,
       musicTrack,
       controlMode: save.controlMode,
       difficulty: save.difficulty,
+      speedMode: save.speedMode,
+      riseSensitivity: save.riseSensitivity,
       reducedMotion: save.reducedMotion,
       screenShake: save.screenShake,
       colorblind: save.colorblind,
@@ -190,6 +194,7 @@ export default function GameShell() {
 
   const setControl = (controlMode: ControlMode) => persist({ ...save, controlMode });
   const setDifficulty = (difficulty: Difficulty) => persist({ ...save, difficulty });
+  const setSpeedMode = (speedMode: SpeedMode) => persist({ ...save, speedMode });
   const chooseNormalMusic = async (normalMusic: NormalMusicId) => {
     await gardenAudio.unlock();
     gardenAudio.setTrack(normalMusic);
@@ -209,7 +214,7 @@ export default function GameShell() {
 
   const continueAfterResult = () => {
     emitGame("quit");
-    const nextScreen: AppScreen = result?.mode === "seasonal" ? "seasonal" : result?.completed ? "map" : "home";
+    const nextScreen: AppScreen = result?.mode === "seasonal" ? "seasonal" : result?.mode === "storybook" ? "storybook" : result?.mode === "anime" ? "anime" : result?.completed ? "map" : "home";
     setScreen(nextScreen);
     gardenAudio.setTrack(save.normalMusic);
     setActiveTrack(save.normalMusic);
@@ -350,7 +355,9 @@ export default function GameShell() {
                   )}
                   {authError && <small className="account-error">{authError}</small>}
                 </div>
-                <button className="seasonal-menu-button" onClick={() => setScreen("seasonal")}><span>❄</span><b>Seasonal skyways</b><small>5 festive routes & special music</small></button>
+                <button className="seasonal-menu-button" onClick={() => setScreen("seasonal")}><span>S</span><b>Seasonal skyways</b><small>5 festive routes & special music</small></button>
+                <button className="storybook-menu-button" onClick={() => setScreen("storybook")}><span>B</span><b>Storybook legends</b><small>4 original literary-homage routes</small></button>
+                <button className="anime-menu-button" onClick={() => setScreen("anime")}><span>A</span><b>Animated dreamways</b><small>5 original anime-homage routes</small></button>
                 <button onClick={() => startRun("endless")}><span>∞</span><b>Endless skyway</b><small>Best {save.bestDistance.toLocaleString()} m</small></button>
                 <button onClick={() => startRun("daily")}><span>☼</span><b>Daily dream route</b><small>Same garden for everyone</small></button>
                 <button onClick={() => setScreen("hangar")}><span>⚙</span><b>Garden hangar</b><small>Bodies, pilots & trails</small></button>
@@ -364,6 +371,8 @@ export default function GameShell() {
             <nav className="utility-nav" aria-label="Game menus">
               <button onClick={() => setScreen("achievements")}>Achievements</button>
               <button onClick={() => setScreen("settings")}>Settings</button>
+              <button onClick={() => setModal("powerups")}>Power-up lab</button>
+              <button onClick={() => setModal("attributions")}>Attributions</button>
               <button onClick={() => setModal("help")}>How to fly</button>
             </nav>
             <p className="season-note">{seasonalGreeting}</p>
@@ -396,28 +405,15 @@ export default function GameShell() {
         )}
 
         {loaded && screen === "seasonal" && (
-          <section className="screen-panel seasonal-screen">
-            <ScreenHeader eyebrow="Festivals above the clouds" title="Seasonal skyways" onBack={() => setScreen("home")} extra="5 routes" />
-            <p className="seasonal-intro">Every route has its own sky, cast of cute characters, decorations, challenge, and live procedural soundtrack.</p>
-            <div className="seasonal-grid">
-              {SEASONAL_LEVELS.map((level) => (
-                <article className={`seasonal-card seasonal-${level.id}`} key={level.id} style={{ "--season-accent": level.accent } as React.CSSProperties}>
-                  <div className="seasonal-art" aria-hidden="true"><strong>{level.icon}</strong>{level.sights.slice(1).map((sight, index) => <span key={`${sight}-${index}`}>{sight}</span>)}</div>
-                  <div className="seasonal-copy">
-                    <p className="kicker">{level.season}</p><h2>{level.title}</h2><b className="seasonal-tagline">{level.tagline}</b><p>{level.description}</p>
-                    <div className="seasonal-facts"><span>◇ {level.targetDistance.toLocaleString()} m</span><span>✦ {level.objective}</span></div>
-                    {level.id === "christmas" ? (
-                      <div className="carol-picker" aria-label="Christmas music">
-                        <small>Choose a public-domain carol arrangement</small>
-                        <div>{level.music.map((id) => <button key={id} className={save.christmasMusic === id ? "selected" : ""} onClick={() => chooseChristmasMusic(id as ChristmasMusicId)}>{MUSIC_TRACKS[id].name}</button>)}</div>
-                      </div>
-                    ) : <p className="route-music">♫ {MUSIC_TRACKS[level.music[0]].name} · {MUSIC_TRACKS[level.music[0]].credit}</p>}
-                    <button className="button primary seasonal-fly" onClick={() => startRun("seasonal", undefined, level.id)}>Fly this seasonal route →</button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
+          <ThemeRouteCollection title="Seasonal skyways" eyebrow="Festivals above the clouds" intro="Five celebrations with illustrated scenery, route-specific characters, and their own live procedural music." routes={SEASONAL_ROUTES} mode="seasonal" save={save} onBack={() => setScreen("home")} onStart={startRun} onChooseChristmas={chooseChristmasMusic} />
+        )}
+
+        {loaded && screen === "storybook" && (
+          <ThemeRouteCollection title="Storybook legends" eyebrow="Original tales above the clouds" intro="Literary genre homages with wholly original characters and scenery—magical school, Victorian detective, epic sky quest, and time-travel adventure." routes={STORYBOOK_LEVELS} mode="storybook" save={save} onBack={() => setScreen("home")} onStart={startRun} onChooseChristmas={chooseChristmasMusic} />
+        )}
+
+        {loaded && screen === "anime" && (
+          <ThemeRouteCollection title="Animated dreamways" eyebrow="Original high-energy sky tales" intro="Five anime-inspired genre homages using original characters, props, names, music, and visual identities." routes={ANIME_LEVELS} mode="anime" save={save} onBack={() => setScreen("home")} onStart={startRun} onChooseChristmas={chooseChristmasMusic} />
         )}
 
         {loaded && screen === "hangar" && (
@@ -466,8 +462,8 @@ export default function GameShell() {
             <div className="settings-layout paper-card">
               <div className="settings-tabs"><button className={settingsTab === "play" ? "active" : ""} onClick={() => setSettingsTab("play")}>Controls & play</button><button className={settingsTab === "audio" ? "active" : ""} onClick={() => setSettingsTab("audio")}>Sound garden</button><button className={settingsTab === "access" ? "active" : ""} onClick={() => setSettingsTab("access")}>Comfort & saves</button></div>
               <div className="settings-content">
-                {settingsTab === "play" && <><h2>How will you fly?</h2><div className="control-picker">{CONTROLS.map((control) => <button key={control.id} className={save.controlMode === control.id ? "selected" : ""} onClick={() => setControl(control.id)}><span>{control.icon}</span><b>{control.name}</b><small>{control.note}</small></button>)}</div><h2>Garden difficulty</h2><div className="difficulty-picker">{(["gentle", "balanced", "wild"] as Difficulty[]).map((difficulty) => <button key={difficulty} className={save.difficulty === difficulty ? "selected" : ""} onClick={() => setDifficulty(difficulty)}><b>{difficulty}</b><small>{difficulty === "gentle" ? "Wider paths, softer cargo" : difficulty === "wild" ? "Tighter gaps, faster winds" : "The intended storybook flight"}</small></button>)}</div></>}
-                {settingsTab === "audio" && <><h2>Gameplay soundtrack</h2><div className="music-mood-picker">{NORMAL_MUSIC.map((id) => { const track = MUSIC_TRACKS[id]; return <button key={id} className={save.normalMusic === id ? "selected" : ""} onClick={() => chooseNormalMusic(id as NormalMusicId)}><span>{track.mood === "Relaxing" ? "☁" : track.mood === "Energetic" ? "➤" : "☾"}</span><b>{track.mood}</b><small>{track.name}</small></button>; })}</div><p className="music-note">All three are original, endlessly looping in-game compositions. Seasonal routes switch to their own score automatically.</p><h2>Mix the garden</h2>{(Object.keys(save.volumes) as Array<keyof SaveData["volumes"]>).map((key) => <label className="slider-row" key={key}><span><b>{key}</b><small>{key === "rotor" ? "Rotor-flower hum" : key === "ambience" ? "Wind, rain & leaves" : key === "sfx" ? "Growth, fruit & impacts" : "Storybook score"}</small></span><input type="range" min="0" max="1" step="0.01" value={save.volumes[key]} onChange={(event) => persist({ ...save, volumes: { ...save.volumes, [key]: Number(event.target.value) } })} /><output>{Math.round(save.volumes[key] * 100)}%</output></label>)}<button className="button quiet" onClick={toggleMute}>{save.muted ? "Unmute all sound" : "Mute all sound"}</button></>}
+                {settingsTab === "play" && <><h2>How will you fly?</h2><div className="control-picker">{CONTROLS.map((control) => <button key={control.id} className={save.controlMode === control.id ? "selected" : ""} onClick={() => setControl(control.id)}><span>{control.icon}</span><b>{control.name}</b><small>{control.note}</small></button>)}</div><h2>Horizontal speed</h2><div className="speed-picker">{(["slow", "normal", "expert"] as SpeedMode[]).map((speedMode) => <button key={speedMode} className={save.speedMode === speedMode ? "selected" : ""} onClick={() => setSpeedMode(speedMode)}><b>{speedMode}</b><small>{speedMode === "slow" ? "The previous game pace" : speedMode === "normal" ? "32% faster scrolling" : "68% faster scrolling"}</small></button>)}</div><label className="sensitivity-row"><span><b>Rise sensitivity</b><small>Higher values make the helicopter climb more quickly while input is held.</small></span><input type="range" min="0.6" max="1.6" step="0.05" value={save.riseSensitivity} onChange={(event) => persist({ ...save, riseSensitivity: Number(event.target.value) })} /><output>{Math.round(save.riseSensitivity * 100)}%</output></label><h2>Garden difficulty</h2><div className="difficulty-picker">{(["gentle", "balanced", "wild"] as Difficulty[]).map((difficulty) => <button key={difficulty} className={save.difficulty === difficulty ? "selected" : ""} onClick={() => setDifficulty(difficulty)}><b>{difficulty}</b><small>{difficulty === "gentle" ? "Wider paths, softer cargo" : difficulty === "wild" ? "Tighter gaps, faster winds" : "The intended storybook flight"}</small></button>)}</div></>}
+                {settingsTab === "audio" && <><h2>Gameplay soundtrack</h2><div className="music-mood-picker">{NORMAL_MUSIC.map((id) => { const track = MUSIC_TRACKS[id]; return <button key={id} className={save.normalMusic === id ? "selected" : ""} onClick={() => chooseNormalMusic(id as NormalMusicId)}><span>{track.mood === "Relaxing" ? "~" : track.mood === "Energetic" ? ">>" : "?"}</span><b>{track.mood}</b><small>{track.name}</small></button>; })}</div><p className="music-note">All three are original, endlessly looping in-game compositions. Themed routes switch to their own score automatically.</p><h2>Mix the garden</h2>{(Object.keys(save.volumes) as Array<keyof SaveData["volumes"]>).map((key) => <label className="slider-row" key={key}><span><b>{key}</b><small>{key === "rotor" ? "Rotor-flower hum" : key === "ambience" ? "Wind, rain & leaves" : key === "sfx" ? "Growth, fruit & impacts" : "Storybook score"}</small></span><input type="range" min="0" max="1" step="0.01" value={save.volumes[key]} onChange={(event) => persist({ ...save, volumes: { ...save.volumes, [key]: Number(event.target.value) } })} /><output>{Math.round(save.volumes[key] * 100)}%</output></label>)}<button className="button quiet" onClick={toggleMute}>{save.muted ? "Unmute all sound" : "Mute all sound"}</button></>}
                 {settingsTab === "access" && <><h2>Flight comfort</h2><Toggle label="Reduced motion" note="Removes shakes, fades, and most large animations." checked={save.reducedMotion} onChange={(value) => persist({ ...save, reducedMotion: value })} /><Toggle label="Screen shake" note="Small camera response on collisions." checked={save.screenShake} onChange={(value) => persist({ ...save, screenShake: value })} /><Toggle label="Colorblind-friendly signals" note="Adds high-contrast forms to gameplay indicators." checked={save.colorblind} onChange={(value) => persist({ ...save, colorblind: value })} /><div className="save-tools"><button className="button quiet" onClick={openExport}>Export / import save</button><button className="button quiet" onClick={fullscreen}>Toggle fullscreen</button></div></>}
               </div>
             </div>
@@ -522,12 +518,55 @@ export default function GameShell() {
         {toast && <div className="toast" role="status">{toast}</div>}
 
         {modal === "help" && <HelpModal control={save.controlMode} onClose={() => setModal(null)} />}
+        {modal === "powerups" && <PowerUpLab onClose={() => setModal(null)} />}
+        {modal === "attributions" && <AttributionsModal onClose={() => setModal(null)} />}
         {modal === "save" && <section className="modal-backdrop"><div className="modal-card paper-card"><button className="modal-close" onClick={() => setModal(null)} aria-label="Close">×</button><p className="eyebrow">No account needed</p><h2>Carry your garden save</h2><p>Copy this code to move your progress to another browser. Paste a code here and choose Import to replace the local save.</p><textarea value={saveCode} onChange={(event) => setSaveCode(event.target.value)} aria-label="Save code" /><div className="modal-actions"><button className="button quiet" onClick={() => navigator.clipboard?.writeText(saveCode)}>Copy code</button><button className="button primary" onClick={doImport}>Import code</button></div>{importMessage && <p className="import-message">{importMessage}</p>}</div></section>}
 
         {loaded && <div className="persistent-controls">{!playing && <div className="music-credit" title={currentMusic.credit}><span>Now playing</span><b>{currentMusic.name}</b><small>{currentMusic.credit}</small></div>}<button onClick={toggleMute} aria-label={save.muted ? "Unmute" : "Mute"} title={save.muted ? "Unmute" : "Mute"}>{save.muted ? "♩×" : "♫"}</button><button onClick={fullscreen} aria-label="Fullscreen" title="Fullscreen">⛶</button>{screen === "playing" && <button onClick={togglePause} aria-label="Pause" title="Pause">Ⅱ</button>}</div>}
       </div>
     </main>
   );
+}
+
+function ThemeRouteCollection({ title, eyebrow, intro, routes, mode, save, onBack, onStart, onChooseChristmas }: {
+  title: string;
+  eyebrow: string;
+  intro: string;
+  routes: ThemeRoute[];
+  mode: "seasonal" | "storybook" | "anime";
+  save: SaveData;
+  onBack: () => void;
+  onStart: (mode: GameMode, missionId?: string, routeId?: ThemeRouteId) => Promise<void>;
+  onChooseChristmas: (id: ChristmasMusicId) => Promise<void>;
+}) {
+  return <section className={`screen-panel seasonal-screen route-collection-${mode}`}>
+    <ScreenHeader eyebrow={eyebrow} title={title} onBack={onBack} extra={`${routes.length} routes`} />
+    <p className="seasonal-intro">{intro}</p>
+    <div className="seasonal-grid">
+      {routes.map((level) => (
+        <article className={`seasonal-card seasonal-${level.id}`} key={level.id} style={{ "--season-accent": level.accent } as React.CSSProperties}>
+          <div className="seasonal-art" aria-hidden="true"><RouteSprite cell={level.artCell} /></div>
+          <div className="seasonal-copy">
+            <p className="kicker">{level.season}</p><h2>{level.title}</h2><b className="seasonal-tagline">{level.tagline}</b><p>{level.description}</p>
+            <div className="seasonal-facts"><span>◇ {level.targetDistance.toLocaleString()} m</span><span>✦ {level.objective}</span></div>
+            {level.id === "christmas" ? (
+              <div className="carol-picker" aria-label="Christmas music">
+                <small>Choose a public-domain carol arrangement</small>
+                <div>{level.music.map((id) => <button key={id} className={save.christmasMusic === id ? "selected" : ""} onClick={() => onChooseChristmas(id as ChristmasMusicId)}>{MUSIC_TRACKS[id].name}</button>)}</div>
+              </div>
+            ) : <p className="route-music">♫ {MUSIC_TRACKS[level.music[0]].name} · {MUSIC_TRACKS[level.music[0]].credit}</p>}
+            <button className="button primary seasonal-fly" onClick={() => onStart(mode, undefined, level.id)}>Fly this route →</button>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>;
+}
+
+function RouteSprite({ cell }: { cell: number }) {
+  const column = cell % 4;
+  const row = Math.floor(cell / 4);
+  return <span className="route-sprite" style={{ backgroundImage: "url('./assets/route-sprite-atlas.png')", backgroundPosition: `${column * 100 / 3}% ${row * 100 / 3}%` }} />;
 }
 
 function ScreenHeader({ eyebrow, title, onBack, extra }: { eyebrow: string; title: string; onBack: () => void; extra?: string }) {
@@ -540,4 +579,12 @@ function Toggle({ label, note, checked, onChange }: { label: string; note: strin
 
 function HelpModal({ control, onClose }: { control: ControlMode; onClose: () => void }) {
   return <section className="modal-backdrop"><div className="modal-card help-card paper-card"><button className="modal-close" onClick={onClose} aria-label="Close">×</button><p className="eyebrow">Field notes</p><h2>How to fly the garden routes</h2><div className="help-grid"><article><span>↟</span><h3>Rise & settle</h3><p>{control === "keyboard" ? "Hold Space, W, Up Arrow, or the left mouse button to rise. Release to fall." : control === "mobile" ? "Hold anywhere in the left 70% of the garden to rise. Release to fall." : "Press and hold anywhere inside the garden to rise. Release to fall."}</p></article><article><span>✦</span><h3>Use your power</h3><p>{control === "keyboard" ? "Press E to use the equipped power-up." : "Tap the large lower-right power button."} Fruit recharges it.</p></article><article><span>❀</span><h3>Grow close</h3><p>Skim past dormant sprouts to wake them. Some offer fruit or routes; hostile plants can sprout thorns.</p></article><article><span>◇</span><h3>Mind the cargo</h3><p>Heavy cargo falls faster. Fragile cargo loses more integrity on collisions. A softer route can earn three stars.</p></article></div><div className="power-legend">{(Object.keys(POWER_UPS) as PowerUpId[]).map((id) => <span key={id}><b>{POWER_UPS[id].icon}</b>{POWER_UPS[id].name}</span>)}</div><button className="button primary" onClick={onClose}>Back to the sky</button></div></section>;
+}
+
+function PowerUpLab({ onClose }: { onClose: () => void }) {
+  return <section className="modal-backdrop"><div className="modal-card powerup-lab paper-card"><button className="modal-close" onClick={onClose} aria-label="Close">×</button><p className="eyebrow">Courier research desk</p><h2>Ten power-up experiments</h2><p>Three new pickups are now hidden in every mission, endless flight, seasonal route, storybook legend, and animated dreamway.</p><div className="powerup-idea-grid">{POWER_UP_IDEAS.map((power, index) => <article key={power.id} className={power.live ? "live" : "concept"}><span>{String(index + 1).padStart(2, "0")}</span><div><small>{power.live ? "In flight now" : "Concept"}</small><h3>{power.name}</h3><p>{power.description}</p></div></article>)}</div><button className="button primary" onClick={onClose}>Back to the courier desk</button></div></section>;
+}
+
+function AttributionsModal({ onClose }: { onClose: () => void }) {
+  return <section className="modal-backdrop"><div className="modal-card attribution-card paper-card"><button className="modal-close" onClick={onClose} aria-label="Close">×</button><p className="eyebrow">Sources & creative credits</p><h2>Attributions</h2><div className="attribution-list"><article><h3>Illustrated route atlas</h3><p>Original artwork generated for Helicloud with OpenAI image generation on August 3, 2026, then locally background-matted and integrated as a game sprite atlas. No third-party character art, logos, or franchise assets are used.</p></article><article><h3>Music</h3><p>All normal, seasonal, storybook, and animated-dreamway recordings are synthesized live in the browser from original Helicloud note sequences. No third-party recordings are bundled.</p></article><article><h3>Christmas melodies</h3><p>New in-game arrangements of public-domain compositions: Jingle Bells; Deck the Halls; O Christmas Tree; We Wish You a Merry Christmas; and Silent Night. <a href="https://www.loc.gov/collections/american-sheet-music-1820-to-1860/articles-and-essays/greatest-hits-1820-60-variety-music-cavalcade/1850-to-1860/" target="_blank" rel="noreferrer">Library of Congress: Jingle Bells (1857)</a>. <a href="https://www.copyright.gov/what-is-copyright/" target="_blank" rel="noreferrer">U.S. Copyright Office: public domain overview</a>.</p></article><article><h3>Homage routes</h3><p>Storybook Legends and Animated Dreamways use original names, plots, characters, costumes, props, and music inspired only by broad literary and animation genres. Helicloud is not affiliated with or endorsed by the owners of any referenced entertainment franchises.</p></article><article><h3>Game code & procedural scenery</h3><p>Original Helicloud implementation. Fonts use common system families; no externally hosted font or audio files are loaded.</p></article></div><button className="button primary" onClick={onClose}>Close attributions</button></div></section>;
 }

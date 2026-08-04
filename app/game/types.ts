@@ -1,12 +1,16 @@
 export type ControlMode = "keyboard" | "touchpad" | "mobile";
-export type GameMode = "mission" | "endless" | "daily" | "seasonal";
+export type GameMode = "mission" | "endless" | "daily" | "seasonal" | "storybook" | "anime";
 export type Difficulty = "gentle" | "balanced" | "wild";
+export type SpeedMode = "slow" | "normal" | "expert";
 export type SeasonalId = "halloween" | "july-fourth" | "christmas" | "spring-hop" | "new-year";
+export type StorybookId = "arcane-academy" | "baker-street" | "sky-fellowship" | "clockwork-tomorrow";
+export type AnimeId = "cursed-current" | "jade-apothecary" | "soulblade-city" | "slime-realm" | "psychic-skyline";
+export type ThemeRouteId = SeasonalId | StorybookId | AnimeId;
 export type NormalMusicId = "cloud-drift" | "rotor-rush" | "moonlit-mail";
 export type ChristmasMusicId = "jingle-bells" | "deck-the-halls" | "o-christmas-tree" | "we-wish-you" | "silent-night";
-export type MusicTrackId = NormalMusicId | ChristmasMusicId | "midnight-mischief" | "skyway-salute" | "petal-parade" | "midnight-countdown";
+export type MusicTrackId = NormalMusicId | ChristmasMusicId | "midnight-mischief" | "skyway-salute" | "petal-parade" | "midnight-countdown" | "arcane-whimsy" | "fogbound-clues" | "sky-fellowship" | "clockwork-tomorrow" | "cursed-current" | "jade-apothecary" | "moonlit-soulblade" | "dragon-slime-parade" | "psychic-skyline";
 export type CargoType = "sunseed" | "pollen" | "dew" | "cloudling" | "starbloom";
-export type PowerUpId = "shield" | "boost" | "prune" | "sunseed" | "magnet";
+export type PowerUpId = "shield" | "boost" | "prune" | "sunseed" | "magnet" | "tailwind" | "bubble-bloom" | "time-dew";
 
 export interface MissionDefinition {
   id: string;
@@ -40,6 +44,8 @@ export interface SaveData {
   version: number;
   controlMode: ControlMode;
   difficulty: Difficulty;
+  speedMode: SpeedMode;
+  riseSensitivity: number;
   reducedMotion: boolean;
   screenShake: boolean;
   colorblind: boolean;
@@ -64,10 +70,12 @@ export interface SaveData {
 export interface StartRunOptions {
   mode: GameMode;
   missionId?: string;
-  seasonalId?: SeasonalId;
+  routeId?: ThemeRouteId;
   musicTrack: MusicTrackId;
   controlMode: ControlMode;
   difficulty: Difficulty;
+  speedMode: SpeedMode;
+  riseSensitivity: number;
   reducedMotion: boolean;
   screenShake: boolean;
   colorblind: boolean;
@@ -77,4 +85,4 @@ export interface StartRunOptions {
   cosmetics: SaveData["equipped"];
 }
 
-export type AppScreen = "home" | "map" | "seasonal" | "hangar" | "collection" | "achievements" | "settings" | "help" | "playing" | "paused" | "results";
+export type AppScreen = "home" | "map" | "seasonal" | "storybook" | "anime" | "hangar" | "collection" | "achievements" | "settings" | "help" | "playing" | "paused" | "results";

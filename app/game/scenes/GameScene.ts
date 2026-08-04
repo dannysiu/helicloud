@@ -3,13 +3,13 @@ import { gardenAudio } from "../audio";
 import { BALANCE, CARGO, GAME_HEIGHT, GAME_WIDTH, POWER_UPS } from "../config";
 import { emitGame, onGame } from "../events";
 import { MISSIONS } from "../missions";
-import { addPlant, addSeasonalDecoration, createBackdrop, createCourier, createIsland, createWeather, INK, PAPER } from "../proceduralArt";
-import { getSeasonalLevel } from "../seasonal";
+import { addPlant, addPowerUpArt, addRouteDecoration, createBackdrop, createCourier, createIsland, createWeather, INK, PAPER } from "../proceduralArt";
+import { getThemeRoute } from "../themedRoutes";
 import type { PowerUpId, RunSummary, StartRunOptions } from "../types";
 
 type WorldObject = {
-  node: Phaser.GameObjects.Container | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics | Phaser.GameObjects.Text;
-  kind: "solid" | "collectible" | "plant" | "wind" | "rescue" | "secret" | "decoration";
+  node: Phaser.GameObjects.Container | Phaser.GameObjects.Arc | Phaser.GameObjects.Graphics | Phaser.GameObjects.Text | Phaser.GameObjects.Image;
+  kind: "solid" | "collectible" | "plant" | "wind" | "rescue" | "secret" | "powerup" | "decoration";
   width: number;
   height: number;
   offsetY?: number;
@@ -18,6 +18,7 @@ type WorldObject = {
   collected?: boolean;
   direction?: number;
   value?: number;
+  powerId?: PowerUpId;
 };
 
 export class GameScene extends Phaser.Scene {
@@ -49,6 +50,8 @@ export class GameScene extends Phaser.Scene {
   private boostUntil = 0;
   private magnetUntil = 0;
   private sunseedUntil = 0;
+  private timeDewUntil = 0;
+  private bubbleHits = 0;
   private invulnerableUntil = 0;
   private bonusUntil = 0;
   private nextBonusDistance = 1800;
@@ -63,6 +66,10 @@ export class GameScene extends Phaser.Scene {
 
   constructor() {
     super("garden-flight");
+  }
+
+  preload(): void {
+    this.load.image("route-atlas", "./assets/route-sprite-atlas.png");
   }
 
   create(): void {
@@ -122,14 +129,14 @@ export class GameScene extends Phaser.Scene {
     this.player = createCourier(this, options.cosmetics.theme, options.colorblind).setDepth(10);
     this.player.setPosition(260, 340);
     const mission = options.mode === "mission" ? MISSIONS.find((item) => item.id === options.missionId) ?? MISSIONS[0] : undefined;
-    const seasonal = options.mode === "seasonal" ? getSeasonalLevel(options.seasonalId) : undefined;
-    this.cargoName = seasonal?.cargo ?? (mission ? CARGO[mission.cargo].name : options.mode === "daily" ? "Daily Dreamseeds" : "Courier's Choice");
-    this.objective = seasonal?.objective ?? mission?.objective ?? (options.mode === "daily" ? "Daily: rescue a cloudling" : "Fly as far as the wind allows");
-    this.missionDistance = seasonal?.targetDistance ?? mission?.targetDistance ?? Infinity;
+    const route = options.routeId ? getThemeRoute(options.routeId) : undefined;
+    this.cargoName = route?.cargo ?? (mission ? CARGO[mission.cargo].name : options.mode === "daily" ? "Daily Dreamseeds" : "Courier's Choice");
+    this.objective = route?.objective ?? mission?.objective ?? (options.mode === "daily" ? "Daily: rescue a cloudling" : "Fly as far as the wind allows");
+    this.missionDistance = route?.targetDistance ?? mission?.targetDistance ?? Infinity;
     const isNight = mission?.weather === "night" || options.cosmetics.theme === "aurora";
     this.backdrop.forEach((node) => node.destroy());
-    this.backdrop = createBackdrop(this, isNight, seasonal?.id);
-    this.weather = createWeather(this, seasonal?.weather ?? mission?.weather ?? (options.mode === "daily" ? "wind" : "sunrise"));
+    this.backdrop = createBackdrop(this, isNight, route?.id);
+    this.weather = createWeather(this, route?.weather ?? mission?.weather ?? (options.mode === "daily" ? "wind" : "sunrise"));
     if (options.ghost.length > 4) {
       this.ghost = createCourier(this, options.cosmetics.theme, options.colorblind).setAlpha(0.17).setScale(0.78).setDepth(7);
       this.ghost.setPosition(200, options.ghost[0]);
@@ -144,7 +151,7 @@ export class GameScene extends Phaser.Scene {
     this.rescues = 0;
     this.damage = 0;
     this.integrity = 100;
-    this.speed = BALANCE.flight.startSpeed * BALANCE.difficulty[options.difficulty].speed;
+    this.speed = BALANCE.flight.startSpeed * BALANCE.difficulty[options.difficulty].speed * BALANCE.speedMode[options.speedMode].speed;
     this.spawnTimer = 650;
     this.runTime = 0;
     this.hudTimer = 0;
@@ -156,6 +163,8 @@ export class GameScene extends Phaser.Scene {
     this.boostUntil = 0;
     this.magnetUntil = 0;
     this.sunseedUntil = 0;
+    this.timeDewUntil = 0;
+    this.bubbleHits = 0;
     this.invulnerableUntil = 1200;
     this.bonusUntil = 0;
     this.nextBonusDistance = 1800;
@@ -177,7 +186,7 @@ export class GameScene extends Phaser.Scene {
     const lifting = keyboardLift || this.pointerLift;
     const boostFactor = this.runTime < this.boostUntil ? 1.27 : 1;
     const gravity = BALANCE.flight.gravity * diff.gravity * cargo.weight * (this.runTime < this.boostUntil ? 0.72 : 1);
-    const lift = BALANCE.flight.lift * cargo.handling * boostFactor;
+    const lift = BALANCE.flight.lift * cargo.handling * boostFactor * this.options.riseSensitivity;
     this.velocityY += (lifting ? lift : gravity) * dt;
     this.velocityY *= Math.pow(BALANCE.flight.momentum, dt * 60);
     this.velocityY = Phaser.Math.Clamp(this.velocityY, BALANCE.flight.maxRise * boostFactor, BALANCE.flight.maxFall);
@@ -188,8 +197,9 @@ export class GameScene extends Phaser.Scene {
     const trail = this.player.getByName("trail") as Phaser.GameObjects.Graphics | null;
     if (trail) trail.alpha = lifting ? 0.95 : 0.45;
     if (this.player.y < 44 || this.player.y > GAME_HEIGHT - 45) this.takeHit(true);
-    this.speed = Math.min(BALANCE.flight.maxSpeed, this.speed + BALANCE.flight.accelerationPerSecond * dt);
-    const actualSpeed = this.speed * (this.runTime < this.boostUntil ? 1.16 : 1);
+    const speedMode = BALANCE.speedMode[this.options.speedMode].speed;
+    this.speed = Math.min(BALANCE.flight.maxSpeed * speedMode, this.speed + BALANCE.flight.accelerationPerSecond * speedMode * dt);
+    const actualSpeed = this.speed * (this.runTime < this.boostUntil ? 1.16 : 1) * (this.runTime < this.timeDewUntil ? 0.58 : 1);
     this.distance += actualSpeed * dt * 0.1;
     this.score += actualSpeed * dt * BALANCE.scoring.distanceMultiplier * 0.1;
     this.spawnTimer -= delta;
@@ -207,18 +217,19 @@ export class GameScene extends Phaser.Scene {
       emitGame("toast", "Rare cloudberry bloom! Bonus garden ahead.");
       gardenAudio.effect("weather");
     }
-    if ((this.options.mode === "mission" || this.options.mode === "seasonal") && this.distance >= this.missionDistance) this.finish(true);
+    if ((this.options.mode === "mission" || this.options.routeId) && this.distance >= this.missionDistance) this.finish(true);
     this.hudTimer += delta;
     if (this.hudTimer > 120) { this.emitHud(); this.hudTimer = 0; }
   }
 
   private driftBackdrop(delta: number): void {
+    const pace = this.options ? BALANCE.speedMode[this.options.speedMode].speed : 1;
     this.backdrop.slice(1).forEach((layer, index) => {
-      layer.x -= delta * (0.009 + index * 0.014);
+      layer.x -= delta * (0.009 + index * 0.014) * pace;
       if (layer.x < -230) layer.x += 230;
     });
     if (this.weather && !this.options?.reducedMotion) {
-      this.weather.x -= delta * 0.045;
+      this.weather.x -= delta * 0.045 * pace;
       if (this.weather.x < -80) this.weather.x = 0;
     }
   }
@@ -247,8 +258,9 @@ export class GameScene extends Phaser.Scene {
     if (this.random() < 0.22) this.spawnWind(x + width * 0.7, center, this.random() > 0.5 ? -1 : 1);
     if (this.random() < 0.085) this.spawnRescue(x + width * 0.25, center - 35);
     if (this.random() < 0.055 && this.distance > 1300) this.spawnSecret(x + width * 0.45, center + 15);
+    if (this.random() < 0.18) this.spawnPowerUp(x + width * 0.05, center + (this.random() - 0.5) * gap * 0.45);
     const interval = Phaser.Math.Linear(BALANCE.spawn.baseInterval, BALANCE.spawn.minimumInterval, progress);
-    this.spawnTimer = interval * (0.87 + this.random() * 0.32);
+    this.spawnTimer = interval * (0.87 + this.random() * 0.32) / Math.sqrt(BALANCE.speedMode[this.options.speedMode].speed);
   }
 
   private spawnHazard(x: number, y: number, vine: boolean): void {
@@ -264,8 +276,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnDecoration(x: number, topY: number, bottomY: number, variant: number): void {
-    if (this.options?.seasonalId) {
-      const node = addSeasonalDecoration(this, x, variant % 2 ? topY + 42 : bottomY - 42, this.options.seasonalId, Math.floor(this.random() * 5)).setDepth(5);
+    if (this.options?.routeId) {
+      const node = addRouteDecoration(this, x, variant % 2 ? topY + 55 : bottomY - 55, this.options.routeId, 150).setDepth(5);
       this.objects.push({ node, kind: "decoration", width: 1, height: 1 });
       return;
     }
@@ -324,6 +336,14 @@ export class GameScene extends Phaser.Scene {
     this.objects.push({ node: g, kind: "secret", width: 92, height: 100 });
   }
 
+  private spawnPowerUp(x: number, y: number): void {
+    const live: PowerUpId[] = ["tailwind", "bubble-bloom", "time-dew"];
+    const powerId = live[Math.floor(this.random() * live.length)];
+    const art = addPowerUpArt(this, x, y, powerId, 92).setDepth(9);
+    this.tweens.add({ targets: art, y: y - 10, duration: 850, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    this.objects.push({ node: art, kind: "powerup", width: 72, height: 65, powerId });
+  }
+
   private updateObjects(speed: number, dt: number): void {
     if (!this.player) return;
     const px = this.player.x;
@@ -365,6 +385,15 @@ export class GameScene extends Phaser.Scene {
         this.integrity = Math.min(100, this.integrity + 10);
         gardenAudio.effect("grow");
         emitGame("toast", "Secret garden route discovered — cargo restored.");
+      }
+      if (object.kind === "powerup" && overlaps && object.powerId) {
+        object.collected = true;
+        object.node.destroy();
+        this.currentPower = object.powerId;
+        this.charges = Math.min(2, this.charges + 1);
+        gardenAudio.effect("collect");
+        emitGame("toast", `${POWER_UPS[object.powerId].name} collected — power ready.`);
+        this.emitHud();
       }
       if (object.kind === "plant" && !object.grown && Math.abs(px - ox) < 145 && Math.abs(py - oy) < 125) this.growPlant(object);
       if (object.kind === "wind" && overlaps) {
@@ -408,6 +437,24 @@ export class GameScene extends Phaser.Scene {
         break;
       case "sunseed": this.sunseedUntil = now + 7000; gardenAudio.effect("grow"); break;
       case "magnet": this.magnetUntil = now + 7000; gardenAudio.effect("collect"); break;
+      case "tailwind":
+        this.boostUntil = now + 3600;
+        this.invulnerableUntil = now + 3600;
+        this.objects.filter((object) => object.hostile && object.node.x > this.player!.x && object.node.x < this.player!.x + 430).forEach((object) => {
+          object.collected = true;
+          this.tweens.add({ targets: object.node, alpha: 0, x: object.node.x + 80, duration: 260, onComplete: () => object.node.destroy() });
+        });
+        gardenAudio.effect("boost");
+        break;
+      case "bubble-bloom":
+        this.bubbleHits = 2;
+        this.shield = true;
+        gardenAudio.effect("shield");
+        break;
+      case "time-dew":
+        this.timeDewUntil = now + 4200;
+        gardenAudio.effect("weather");
+        break;
     }
     if (!this.options?.reducedMotion) {
       const ring = this.add.circle(this.player.x, this.player.y, 24, POWER_UPS[this.currentPower].color, 0.18).setStrokeStyle(6, POWER_UPS[this.currentPower].color, 0.7).setDepth(20);
@@ -420,10 +467,13 @@ export class GameScene extends Phaser.Scene {
   private takeHit(boundary: boolean): void {
     if (!this.player || this.runTime < this.invulnerableUntil) return;
     this.invulnerableUntil = this.runTime + 1100;
-    if (this.shield) {
-      this.shield = false;
+    if (this.shield || this.bubbleHits > 0) {
+      if (this.bubbleHits > 0) {
+        this.bubbleHits -= 1;
+        this.shield = this.bubbleHits > 0;
+      } else this.shield = false;
       gardenAudio.effect("shield");
-      emitGame("toast", "Dewdrop Shield softened the collision.");
+      emitGame("toast", this.bubbleHits > 0 ? `Bubble Bloom protected you — ${this.bubbleHits} layer left.` : "Your shield softened the collision.");
     } else {
       const mission = this.options?.mode === "mission" ? MISSIONS.find((item) => item.id === this.options?.missionId) : undefined;
       const fragility = mission ? CARGO[mission.cargo].fragility : 1;

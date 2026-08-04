@@ -43,11 +43,12 @@ test("ships the static deployment and customization surface", async () => {
   ]);
   await Promise.all([
     access(new URL("../public/og.png", import.meta.url)),
+    access(new URL("../public/assets/route-sprite-atlas.png", import.meta.url)),
     access(new URL("../app/game/GameShell.tsx", import.meta.url)),
     access(new URL("../app/game/save.ts", import.meta.url)),
   ]);
   assert.equal(manifest.fallback, "procedural-phaser-graphics");
-  assert.equal(Object.keys(manifest.powerUps).length, 5);
+  assert.equal(Object.keys(manifest.powerUps).length, 8);
   assert.match(game, /spawnSection/);
   assert.match(game, /activatePower/);
   assert.match(config, /forgivingHitbox/);
@@ -57,6 +58,38 @@ test("ships the static deployment and customization surface", async () => {
   assert.match(assetGuide, /procedural artwork/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
   assert.doesNotMatch(`${game}${config}${readme}${assetGuide}`, /\bTODO\b/);
+});
+
+test("ships three speed modes, adjustable rise sensitivity, and ten new power-up concepts", async () => {
+  const [config, game, shell] = await Promise.all([
+    readFile(new URL("../app/game/config.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/scenes/GameScene.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/GameShell.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(config, /slow: \{ speed: 1/);
+  assert.match(config, /normal: \{ speed: 1\.32/);
+  assert.match(config, /expert: \{ speed: 1\.68/);
+  assert.equal((config.match(/live: true/g) ?? []).length, 3);
+  assert.equal((config.match(/live: (?:true|false)/g) ?? []).length, 10);
+  assert.match(game, /spawnPowerUp/);
+  assert.match(game, /timeDewUntil/);
+  assert.match(game, /bubbleHits/);
+  assert.match(shell, /Rise sensitivity/);
+  assert.match(shell, /Power-up lab/);
+});
+
+test("ships original illustrated storybook and animated homage routes", async () => {
+  const [routes, shell, seasonal] = await Promise.all([
+    readFile(new URL("../app/game/themedRoutes.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/GameShell.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/seasonal.ts", import.meta.url), "utf8"),
+  ]);
+  assert.equal((routes.match(/collection: "Storybook Legends"/g) ?? []).length, 4);
+  assert.equal((routes.match(/collection: "Animated Dreamways"/g) ?? []).length, 5);
+  assert.match(shell, /Attributions/);
+  assert.match(shell, /route-sprite-atlas\.png/);
+  assert.doesNotMatch(`${routes}${seasonal}`, /[🦇🧛🧟🎃🎆🇺🇸🎄🐰🪩]/u);
+  assert.doesNotMatch(routes, /Harry Potter|Lord of the Rings|Doctor Who|Jujutsu Kaisen|Bleach|Mob Psycho/);
 });
 
 test("uses Google authentication without ChatGPT sign-in routes", async () => {

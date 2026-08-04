@@ -2,14 +2,16 @@
 
 Cloudgarden Courier is a complete one-button browser game built with Phaser 3, React, HTML, CSS, and TypeScript. You pilot a flower-rotor courier craft through procedurally assembled floating gardens, deliver magical cargo, wake sleeping plants, find secret routes, rescue cloud creatures, and restore a six-location world map.
 
-The project has no backend and stores progress locally in the browser. It includes synthesized placeholder audio and procedural storybook art, so it runs without downloading any third-party media.
+The project has no backend and stores progress locally in the browser. It includes live-synthesized music, procedural scenery, and an original illustrated route atlas, so it runs without downloading third-party media.
 
 ## Features
 
 - Mission deliveries, endless flight, and a deterministic daily challenge
 - Cargo-specific weight, handling, and fragility
 - Growing friendly and hostile plants, wind currents, secret routes, rescues, bonus blooms, weather, ruins, waterfalls, vines, and thorns
-- Five functional power-ups: Dewdrop Shield, Hummingbird Boost, Pruning Pulse, Sunseed, and Pollen Magnet
+- Eight functional power-ups, including three route pickups: Tailwind Feather, Bubble Bloom, and Time Dew
+- Three horizontal speed profiles (slow, normal, and expert) plus adjustable rise sensitivity
+- Five seasonal routes, four original Storybook Legends, and five original Animated Dreamways with route-specific illustrated characters, scenery, objectives, palettes, and music
 - Three-star ratings, local high scores, best-distance ghost, achievements, statistics, cosmetics, upgrades, a garden almanac, and a restored-garden map
 - Keyboard/mouse, laptop touchpad, and mobile control modes saved to `localStorage`
 - Safe-area-aware portrait and landscape layouts, fullscreen, independent audio controls, reduced motion, colorblind-friendly indicators, difficulty settings, and screen-shake control
@@ -24,14 +26,16 @@ app/
   game/
     scenes/GameScene.ts       Phaser gameplay and procedural encounters
     GameShell.tsx             menus, HUD, settings, progression, and overlays
-    proceduralArt.ts          watercolor/cut-paper Phaser Graphics fallbacks
-    audio.ts                  Web Audio ambience, rotor, and effects
+    proceduralArt.ts          procedural scenery and illustrated atlas cropping
+    themedRoutes.ts           storybook, animation, and combined route data
+    audio.ts                  Web Audio music, ambience, rotor, and effects
     config.ts                 balancing values, cargo, powers, achievements
     missions.ts               mission, plant, and creature data
     save.ts                   local save, progression, export, and import
     events.ts                 React ↔ Phaser event bridge
     createGame.ts             Phaser configuration
   globals.css                 complete responsive visual system
+public/assets/route-sprite-atlas.png  original illustrated themed-route art
 public/assets/manifest.json   replaceable art and audio manifest
 ASSET_REPLACEMENT.md          custom artwork and audio guide
 .github/workflows/            GitHub Pages deployment
