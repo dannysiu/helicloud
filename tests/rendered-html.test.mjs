@@ -68,3 +68,22 @@ test("uses Google authentication without ChatGPT sign-in routes", async () => {
   assert.match(auth, /GoogleAuthProvider/);
   assert.doesNotMatch(`${shell}${auth}`, /signin-with-chatgpt|signout-with-chatgpt|oai-authenticated-user/);
 });
+
+test("ships faster flight, soundtrack moods, and five seasonal routes", async () => {
+  const [config, shell, seasonal, music] = await Promise.all([
+    readFile(new URL("../app/game/config.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/GameShell.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/seasonal.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/music.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(config, /startSpeed: 285/);
+  assert.match(config, /lift: -1450/);
+  assert.match(shell, /Seasonal skyways/);
+  assert.match(shell, /Gameplay soundtrack/);
+  assert.equal((seasonal.match(/id: "(?:halloween|july-fourth|christmas|spring-hop|new-year)"/g) ?? []).length, 5);
+  assert.match(music, /Cloud Drift/);
+  assert.match(music, /Rotor Rush/);
+  assert.match(music, /Moonlit Mail/);
+  assert.match(music, /James Lord Pierpont \(1857\)/);
+  assert.doesNotMatch(music, /Jingle Bell Rock/);
+});

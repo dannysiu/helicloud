@@ -1,4 +1,6 @@
 import * as Phaser from "phaser";
+import { getSeasonalLevel } from "./seasonal";
+import type { SeasonalId } from "./types";
 
 export const INK = 0x28453f;
 export const PAPER = 0xfff8e7;
@@ -40,16 +42,34 @@ export function createCourier(scene: Phaser.Scene, theme: string, colorblind: bo
   return container;
 }
 
-export function createBackdrop(scene: Phaser.Scene, night = false): Phaser.GameObjects.Container[] {
-  const sky = scene.add.rectangle(640, 360, 1280, 720, night ? 0x293a62 : 0xbddedf).setDepth(-30);
-  const wash = scene.add.rectangle(640, 575, 1280, 290, night ? 0x685c83 : 0xf5d9ad, 0.55).setDepth(-29);
-  const sun = scene.add.circle(1050, 135, night ? 42 : 58, night ? 0xf4e7c6 : 0xf5c761, 0.72).setDepth(-28);
+export function createBackdrop(scene: Phaser.Scene, night = false, seasonalId?: SeasonalId): Phaser.GameObjects.Container[] {
+  const palettes: Partial<Record<SeasonalId, [number, number, number]>> = {
+    halloween: [0x241d46, 0x64466f, 0xf4d99c],
+    "july-fourth": [0x6fb3df, 0xf2d2b7, 0xfff1c2],
+    christmas: [0x88c6d7, 0xd8edf0, 0xfff8dc],
+    "spring-hop": [0xb8e1df, 0xf4cfda, 0xffe77a],
+    "new-year": [0x171c4a, 0x493c78, 0xf8db71],
+  };
+  const palette = seasonalId ? palettes[seasonalId] : undefined;
+  const skyColor = palette?.[0] ?? (night ? 0x293a62 : 0xbddedf);
+  const washColor = palette?.[1] ?? (night ? 0x685c83 : 0xf5d9ad);
+  const lightColor = palette?.[2] ?? (night ? 0xf4e7c6 : 0xf5c761);
+  const sky = scene.add.rectangle(640, 360, 1280, 720, skyColor).setDepth(-30);
+  const wash = scene.add.rectangle(640, 575, 1280, 290, washColor, 0.55).setDepth(-29);
+  const sun = scene.add.circle(1050, 135, seasonalId === "new-year" || seasonalId === "halloween" || night ? 42 : 58, lightColor, 0.72).setDepth(-28);
   const layers: Phaser.GameObjects.Container[] = [];
   for (let layerIndex = 0; layerIndex < 3; layerIndex += 1) {
     const layer = scene.add.container(0, 0).setDepth(-25 + layerIndex * 3);
     for (let i = 0; i < 7; i += 1) {
       const x = i * 230 + layerIndex * 80;
       const y = 130 + ((i * 83 + layerIndex * 117) % 330);
+      if (seasonalId && layerIndex < 2 && i % 2 === layerIndex) {
+        const level = getSeasonalLevel(seasonalId);
+        const symbol = scene.add.text(x, y - 55, level?.sights[(i + layerIndex) % (level?.sights.length ?? 1)] ?? "✦", {
+          fontFamily: "Apple Color Emoji, Segoe UI Emoji, sans-serif", fontSize: layerIndex ? "31px" : "23px",
+        }).setOrigin(0.5).setAlpha(layerIndex ? 0.72 : 0.42);
+        layer.add(symbol);
+      }
       if (layerIndex < 2) {
         const cloud = scene.add.graphics({ x, y });
         cloud.fillStyle(night ? 0x9aa4c6 : 0xfbf6e8, 0.2 + layerIndex * 0.18);
@@ -65,6 +85,17 @@ export function createBackdrop(scene: Phaser.Scene, night = false): Phaser.GameO
     layers.push(layer);
   }
   return [scene.add.container(0, 0, [sky, wash, sun]), ...layers];
+}
+
+export function addSeasonalDecoration(scene: Phaser.Scene, x: number, y: number, seasonalId: SeasonalId, variant: number): Phaser.GameObjects.Container {
+  const level = getSeasonalLevel(seasonalId);
+  const container = scene.add.container(x, y);
+  const halo = scene.add.circle(0, 1, 27, PAPER, 0.55).setStrokeStyle(3, INK, 0.18);
+  const symbol = scene.add.text(0, 0, level?.sights[variant % (level?.sights.length ?? 1)] ?? "✦", {
+    fontFamily: "Apple Color Emoji, Segoe UI Emoji, sans-serif", fontSize: "38px",
+  }).setOrigin(0.5);
+  container.add([halo, symbol]);
+  return container;
 }
 
 export function createIsland(scene: Phaser.Scene, x: number, y: number, width: number, top: boolean, variant: number): Phaser.GameObjects.Container {
@@ -110,6 +141,31 @@ export function createWeather(scene: Phaser.Scene, kind: string): Phaser.GameObj
     for (let i = 0; i < 6; i += 1) g.fillStyle(i % 2 ? 0xd89ad1 : 0x8ed9bd, 0.08).fillEllipse(140 + i * 220, 180 + (i % 2) * 40, 420, 170);
   } else if (kind === "wind") {
     for (let i = 0; i < 20; i += 1) g.lineStyle(2, 0xffffff, 0.16).strokeCircle((i * 113) % 1280, (i * 67) % 720, 24 + (i % 4) * 10);
+  } else if (kind === "snow") {
+    for (let i = 0; i < 90; i += 1) g.fillStyle(0xffffff, 0.28 + (i % 3) * 0.12).fillCircle((i * 97) % 1300, (i * 61) % 740, 2 + (i % 4));
+  } else if (kind === "fireworks") {
+    for (let burst = 0; burst < 7; burst += 1) {
+      const x = 90 + burst * 190;
+      const y = 95 + (burst % 3) * 105;
+      const color = [0xf05a67, 0xf8e178, 0xf7f6ee][burst % 3];
+      for (let ray = 0; ray < 12; ray += 1) {
+        const angle = ray * Math.PI / 6;
+        g.lineStyle(3, color, 0.3).lineBetween(x + Math.cos(angle) * 12, y + Math.sin(angle) * 12, x + Math.cos(angle) * 42, y + Math.sin(angle) * 42);
+      }
+    }
+  } else if (kind === "spring") {
+    for (let i = 0; i < 45; i += 1) {
+      const x = (i * 137) % 1300;
+      const y = (i * 71) % 740;
+      g.fillStyle(i % 2 ? 0xffd5e6 : 0xfff0a8, 0.26).fillEllipse(x, y, 11, 6);
+    }
+  } else if (kind === "confetti") {
+    const colors = [0xf6d85f, 0xef7897, 0x83d7c3, 0xb79ae0];
+    for (let i = 0; i < 100; i += 1) {
+      const x = (i * 83) % 1300;
+      const y = (i * 47) % 740;
+      g.fillStyle(colors[i % colors.length], 0.38).fillRect(x, y, 3 + (i % 3), 9);
+    }
   }
   weather.add(g);
   return weather;

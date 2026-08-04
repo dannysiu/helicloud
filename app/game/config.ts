@@ -5,14 +5,14 @@ export const GAME_HEIGHT = 720;
 
 export const BALANCE = {
   flight: {
-    gravity: 690,
-    lift: -1020,
-    momentum: 0.92,
-    maxRise: -410,
-    maxFall: 460,
-    startSpeed: 205,
-    maxSpeed: 390,
-    accelerationPerSecond: 1.8,
+    gravity: 900,
+    lift: -1450,
+    momentum: 0.885,
+    maxRise: -535,
+    maxFall: 570,
+    startSpeed: 285,
+    maxSpeed: 520,
+    accelerationPerSecond: 4.2,
     forgivingHitbox: { width: 64, height: 29 },
   },
   spawn: {

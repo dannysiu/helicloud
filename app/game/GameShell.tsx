@@ -12,8 +12,10 @@ import {
   type GooglePlayer,
 } from "./googleAuth";
 import { CREATURES, MISSIONS, PLANTS } from "./missions";
+import { MUSIC_TRACKS, NORMAL_MUSIC } from "./music";
 import { applyRun, exportSave, importSave, loadSave, writeSave } from "./save";
-import type { AppScreen, ControlMode, Difficulty, GameMode, PowerUpId, RunSummary, SaveData, StartRunOptions } from "./types";
+import { getSeasonalLevel, SEASONAL_LEVELS } from "./seasonal";
+import type { AppScreen, ChristmasMusicId, ControlMode, Difficulty, GameMode, MusicTrackId, NormalMusicId, PowerUpId, RunSummary, SaveData, SeasonalId, StartRunOptions } from "./types";
 
 type Hud = { score: number; distance: number; fruit: number; integrity: number; power: PowerUpId; charges: number; cargo: string; objective: string; wind: string };
 
@@ -61,6 +63,7 @@ export default function GameShell() {
   const [googlePlayer, setGooglePlayer] = useState<GooglePlayer | null>(null);
   const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "working">("loading");
   const [authError, setAuthError] = useState("");
+  const [activeTrack, setActiveTrack] = useState<MusicTrackId>(save.normalMusic);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const persist = useCallback((next: SaveData) => {
@@ -136,11 +139,17 @@ export default function GameShell() {
     return () => unsubs.forEach((fn) => fn());
   }, [finishRun]);
 
-  const startRun = async (mode: GameMode, missionId?: string) => {
+  const startRun = async (mode: GameMode, missionId?: string, seasonalId?: SeasonalId) => {
     await gardenAudio.unlock();
+    const seasonal = mode === "seasonal" ? getSeasonalLevel(seasonalId) : undefined;
+    const musicTrack = seasonal?.id === "christmas" ? save.christmasMusic : seasonal?.music[0] ?? save.normalMusic;
+    gardenAudio.setTrack(musicTrack);
+    setActiveTrack(musicTrack);
     const options: StartRunOptions = {
       mode,
       missionId,
+      seasonalId,
+      musicTrack,
       controlMode: save.controlMode,
       difficulty: save.difficulty,
       reducedMotion: save.reducedMotion,
@@ -164,6 +173,8 @@ export default function GameShell() {
   const restart = async () => {
     if (!lastRun) return;
     await gardenAudio.unlock();
+    gardenAudio.setTrack(lastRun.musicTrack);
+    setActiveTrack(lastRun.musicTrack);
     setScreen("playing");
     setResult(null);
     emitGame("start", { ...lastRun, controlMode: save.controlMode, difficulty: save.difficulty, seed: lastRun.mode === "daily" ? dateSeed() : lastRun.seed });
@@ -171,15 +182,38 @@ export default function GameShell() {
 
   const leaveRun = () => {
     emitGame("quit");
+    gardenAudio.setTrack(save.normalMusic);
+    setActiveTrack(save.normalMusic);
     setScreen("home");
     setResult(null);
   };
 
   const setControl = (controlMode: ControlMode) => persist({ ...save, controlMode });
   const setDifficulty = (difficulty: Difficulty) => persist({ ...save, difficulty });
+  const chooseNormalMusic = async (normalMusic: NormalMusicId) => {
+    await gardenAudio.unlock();
+    gardenAudio.setTrack(normalMusic);
+    setActiveTrack(normalMusic);
+    persist({ ...save, normalMusic });
+  };
+  const chooseChristmasMusic = async (christmasMusic: ChristmasMusicId) => {
+    await gardenAudio.unlock();
+    gardenAudio.setTrack(christmasMusic);
+    setActiveTrack(christmasMusic);
+    persist({ ...save, christmasMusic });
+  };
   const mission = MISSIONS.find((item) => item.id === selectedMission) ?? MISSIONS[0];
   const stars = totalStars(save);
   const playing = screen === "playing" || screen === "paused" || tutorialPage >= 0;
+  const currentMusic = MUSIC_TRACKS[activeTrack];
+
+  const continueAfterResult = () => {
+    emitGame("quit");
+    const nextScreen: AppScreen = result?.mode === "seasonal" ? "seasonal" : result?.completed ? "map" : "home";
+    setScreen(nextScreen);
+    gardenAudio.setTrack(save.normalMusic);
+    setActiveTrack(save.normalMusic);
+  };
 
   const nextTutorial = () => {
     if (tutorialPage < 2) { setTutorialPage(tutorialPage + 1); return; }
@@ -316,6 +350,7 @@ export default function GameShell() {
                   )}
                   {authError && <small className="account-error">{authError}</small>}
                 </div>
+                <button className="seasonal-menu-button" onClick={() => setScreen("seasonal")}><span>❄</span><b>Seasonal skyways</b><small>5 festive routes & special music</small></button>
                 <button onClick={() => startRun("endless")}><span>∞</span><b>Endless skyway</b><small>Best {save.bestDistance.toLocaleString()} m</small></button>
                 <button onClick={() => startRun("daily")}><span>☼</span><b>Daily dream route</b><small>Same garden for everyone</small></button>
                 <button onClick={() => setScreen("hangar")}><span>⚙</span><b>Garden hangar</b><small>Bodies, pilots & trails</small></button>
@@ -357,6 +392,31 @@ export default function GameShell() {
               <div className="mission-facts"><span><b>{CARGO[mission.cargo].icon}</b>{CARGO[mission.cargo].name}</span><span><b>◇</b>{mission.targetDistance.toLocaleString()} m</span><span><b>✦</b>{mission.objective}</span></div>
               <button className="button primary" onClick={() => startRun("mission", mission.id)} disabled={stars < mission.unlockStars}>Begin delivery →</button>
             </article>
+          </section>
+        )}
+
+        {loaded && screen === "seasonal" && (
+          <section className="screen-panel seasonal-screen">
+            <ScreenHeader eyebrow="Festivals above the clouds" title="Seasonal skyways" onBack={() => setScreen("home")} extra="5 routes" />
+            <p className="seasonal-intro">Every route has its own sky, cast of cute characters, decorations, challenge, and live procedural soundtrack.</p>
+            <div className="seasonal-grid">
+              {SEASONAL_LEVELS.map((level) => (
+                <article className={`seasonal-card seasonal-${level.id}`} key={level.id} style={{ "--season-accent": level.accent } as React.CSSProperties}>
+                  <div className="seasonal-art" aria-hidden="true"><strong>{level.icon}</strong>{level.sights.slice(1).map((sight, index) => <span key={`${sight}-${index}`}>{sight}</span>)}</div>
+                  <div className="seasonal-copy">
+                    <p className="kicker">{level.season}</p><h2>{level.title}</h2><b className="seasonal-tagline">{level.tagline}</b><p>{level.description}</p>
+                    <div className="seasonal-facts"><span>◇ {level.targetDistance.toLocaleString()} m</span><span>✦ {level.objective}</span></div>
+                    {level.id === "christmas" ? (
+                      <div className="carol-picker" aria-label="Christmas music">
+                        <small>Choose a public-domain carol arrangement</small>
+                        <div>{level.music.map((id) => <button key={id} className={save.christmasMusic === id ? "selected" : ""} onClick={() => chooseChristmasMusic(id as ChristmasMusicId)}>{MUSIC_TRACKS[id].name}</button>)}</div>
+                      </div>
+                    ) : <p className="route-music">♫ {MUSIC_TRACKS[level.music[0]].name} · {MUSIC_TRACKS[level.music[0]].credit}</p>}
+                    <button className="button primary seasonal-fly" onClick={() => startRun("seasonal", undefined, level.id)}>Fly this seasonal route →</button>
+                  </div>
+                </article>
+              ))}
+            </div>
           </section>
         )}
 
@@ -407,7 +467,7 @@ export default function GameShell() {
               <div className="settings-tabs"><button className={settingsTab === "play" ? "active" : ""} onClick={() => setSettingsTab("play")}>Controls & play</button><button className={settingsTab === "audio" ? "active" : ""} onClick={() => setSettingsTab("audio")}>Sound garden</button><button className={settingsTab === "access" ? "active" : ""} onClick={() => setSettingsTab("access")}>Comfort & saves</button></div>
               <div className="settings-content">
                 {settingsTab === "play" && <><h2>How will you fly?</h2><div className="control-picker">{CONTROLS.map((control) => <button key={control.id} className={save.controlMode === control.id ? "selected" : ""} onClick={() => setControl(control.id)}><span>{control.icon}</span><b>{control.name}</b><small>{control.note}</small></button>)}</div><h2>Garden difficulty</h2><div className="difficulty-picker">{(["gentle", "balanced", "wild"] as Difficulty[]).map((difficulty) => <button key={difficulty} className={save.difficulty === difficulty ? "selected" : ""} onClick={() => setDifficulty(difficulty)}><b>{difficulty}</b><small>{difficulty === "gentle" ? "Wider paths, softer cargo" : difficulty === "wild" ? "Tighter gaps, faster winds" : "The intended storybook flight"}</small></button>)}</div></>}
-                {settingsTab === "audio" && <><h2>Mix the garden</h2>{(Object.keys(save.volumes) as Array<keyof SaveData["volumes"]>).map((key) => <label className="slider-row" key={key}><span><b>{key}</b><small>{key === "rotor" ? "Rotor-flower hum" : key === "ambience" ? "Wind, rain & leaves" : key === "sfx" ? "Growth, fruit & impacts" : "Storybook score"}</small></span><input type="range" min="0" max="1" step="0.01" value={save.volumes[key]} onChange={(event) => persist({ ...save, volumes: { ...save.volumes, [key]: Number(event.target.value) } })} /><output>{Math.round(save.volumes[key] * 100)}%</output></label>)}<button className="button quiet" onClick={toggleMute}>{save.muted ? "Unmute all sound" : "Mute all sound"}</button></>}
+                {settingsTab === "audio" && <><h2>Gameplay soundtrack</h2><div className="music-mood-picker">{NORMAL_MUSIC.map((id) => { const track = MUSIC_TRACKS[id]; return <button key={id} className={save.normalMusic === id ? "selected" : ""} onClick={() => chooseNormalMusic(id as NormalMusicId)}><span>{track.mood === "Relaxing" ? "☁" : track.mood === "Energetic" ? "➤" : "☾"}</span><b>{track.mood}</b><small>{track.name}</small></button>; })}</div><p className="music-note">All three are original, endlessly looping in-game compositions. Seasonal routes switch to their own score automatically.</p><h2>Mix the garden</h2>{(Object.keys(save.volumes) as Array<keyof SaveData["volumes"]>).map((key) => <label className="slider-row" key={key}><span><b>{key}</b><small>{key === "rotor" ? "Rotor-flower hum" : key === "ambience" ? "Wind, rain & leaves" : key === "sfx" ? "Growth, fruit & impacts" : "Storybook score"}</small></span><input type="range" min="0" max="1" step="0.01" value={save.volumes[key]} onChange={(event) => persist({ ...save, volumes: { ...save.volumes, [key]: Number(event.target.value) } })} /><output>{Math.round(save.volumes[key] * 100)}%</output></label>)}<button className="button quiet" onClick={toggleMute}>{save.muted ? "Unmute all sound" : "Mute all sound"}</button></>}
                 {settingsTab === "access" && <><h2>Flight comfort</h2><Toggle label="Reduced motion" note="Removes shakes, fades, and most large animations." checked={save.reducedMotion} onChange={(value) => persist({ ...save, reducedMotion: value })} /><Toggle label="Screen shake" note="Small camera response on collisions." checked={save.screenShake} onChange={(value) => persist({ ...save, screenShake: value })} /><Toggle label="Colorblind-friendly signals" note="Adds high-contrast forms to gameplay indicators." checked={save.colorblind} onChange={(value) => persist({ ...save, colorblind: value })} /><div className="save-tools"><button className="button quiet" onClick={openExport}>Export / import save</button><button className="button quiet" onClick={fullscreen}>Toggle fullscreen</button></div></>}
               </div>
             </div>
@@ -440,7 +500,7 @@ export default function GameShell() {
             <div className="result-stars" aria-label={`${result.stars} stars`}>{[0, 1, 2].map((index) => <span key={index} className={index < result.stars ? "filled" : ""}>★</span>)}</div>
             <p>{result.completed ? "Your cargo arrived with enough magic to wake a whole new corner of the sky." : "The garden kept your parcel safe. Every courier learns the wind one wobble at a time."}</p>
             <div className="result-grid"><span><b>{result.distance.toLocaleString()} m</b>distance</span><span><b>{result.score.toLocaleString()}</b>score</span><span><b>{result.fruit}</b>fruit</span><span><b>{result.plants}</b>plants grown</span></div>
-            <div className="result-actions"><button className="button primary" onClick={restart}>Fly again</button><button className="button quiet" onClick={() => { emitGame("quit"); setScreen(result.completed ? "map" : "home"); }}>Continue</button></div>
+            <div className="result-actions"><button className="button primary" onClick={restart}>Fly again</button><button className="button quiet" onClick={continueAfterResult}>Continue</button></div>
           </section>
         )}
 
@@ -464,7 +524,7 @@ export default function GameShell() {
         {modal === "help" && <HelpModal control={save.controlMode} onClose={() => setModal(null)} />}
         {modal === "save" && <section className="modal-backdrop"><div className="modal-card paper-card"><button className="modal-close" onClick={() => setModal(null)} aria-label="Close">×</button><p className="eyebrow">No account needed</p><h2>Carry your garden save</h2><p>Copy this code to move your progress to another browser. Paste a code here and choose Import to replace the local save.</p><textarea value={saveCode} onChange={(event) => setSaveCode(event.target.value)} aria-label="Save code" /><div className="modal-actions"><button className="button quiet" onClick={() => navigator.clipboard?.writeText(saveCode)}>Copy code</button><button className="button primary" onClick={doImport}>Import code</button></div>{importMessage && <p className="import-message">{importMessage}</p>}</div></section>}
 
-        {loaded && <div className="persistent-controls"><button onClick={toggleMute} aria-label={save.muted ? "Unmute" : "Mute"} title={save.muted ? "Unmute" : "Mute"}>{save.muted ? "♩×" : "♫"}</button><button onClick={fullscreen} aria-label="Fullscreen" title="Fullscreen">⛶</button>{screen === "playing" && <button onClick={togglePause} aria-label="Pause" title="Pause">Ⅱ</button>}</div>}
+        {loaded && <div className="persistent-controls">{!playing && <div className="music-credit" title={currentMusic.credit}><span>Now playing</span><b>{currentMusic.name}</b><small>{currentMusic.credit}</small></div>}<button onClick={toggleMute} aria-label={save.muted ? "Unmute" : "Mute"} title={save.muted ? "Unmute" : "Mute"}>{save.muted ? "♩×" : "♫"}</button><button onClick={fullscreen} aria-label="Fullscreen" title="Fullscreen">⛶</button>{screen === "playing" && <button onClick={togglePause} aria-label="Pause" title="Pause">Ⅱ</button>}</div>}
       </div>
     </main>
   );

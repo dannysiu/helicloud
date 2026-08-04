@@ -12,9 +12,11 @@ export const DEFAULT_SAVE: SaveData = {
   colorblind: false,
   volumes: { music: 0.42, sfx: 0.75, ambience: 0.48, rotor: 0.36 },
   muted: false,
+  normalMusic: "cloud-drift",
+  christmasMusic: "jingle-bells",
   stars: {},
   restoredGardens: [],
-  highScores: { mission: 0, endless: 0, daily: 0 },
+  highScores: { mission: 0, endless: 0, daily: 0, seasonal: 0 },
   bestDistance: 0,
   ghost: [],
   achievements: [],
@@ -36,6 +38,7 @@ export function loadSave(): SaveData {
       ...structuredClone(DEFAULT_SAVE),
       ...parsed,
       volumes: { ...DEFAULT_SAVE.volumes, ...parsed.volumes },
+      highScores: { ...DEFAULT_SAVE.highScores, ...parsed.highScores },
       stats: { ...DEFAULT_SAVE.stats, ...parsed.stats },
       unlocks: { ...DEFAULT_SAVE.unlocks, ...parsed.unlocks },
       equipped: { ...DEFAULT_SAVE.equipped, ...parsed.equipped },
@@ -94,7 +97,12 @@ export function exportSave(save: SaveData): string {
 export function importSave(encoded: string): SaveData {
   const parsed = JSON.parse(decodeURIComponent(escape(atob(encoded.trim()))));
   if (!parsed || parsed.version !== 1 || typeof parsed.stats !== "object") throw new Error("That save code is not valid.");
-  const next = { ...structuredClone(DEFAULT_SAVE), ...parsed } as SaveData;
+  const next = {
+    ...structuredClone(DEFAULT_SAVE),
+    ...parsed,
+    volumes: { ...DEFAULT_SAVE.volumes, ...parsed.volumes },
+    highScores: { ...DEFAULT_SAVE.highScores, ...parsed.highScores },
+  } as SaveData;
   writeSave(next);
   return next;
 }

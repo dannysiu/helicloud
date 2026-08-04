@@ -3,7 +3,8 @@ import { gardenAudio } from "../audio";
 import { BALANCE, CARGO, GAME_HEIGHT, GAME_WIDTH, POWER_UPS } from "../config";
 import { emitGame, onGame } from "../events";
 import { MISSIONS } from "../missions";
-import { addPlant, createBackdrop, createCourier, createIsland, createWeather, INK, PAPER } from "../proceduralArt";
+import { addPlant, addSeasonalDecoration, createBackdrop, createCourier, createIsland, createWeather, INK, PAPER } from "../proceduralArt";
+import { getSeasonalLevel } from "../seasonal";
 import type { PowerUpId, RunSummary, StartRunOptions } from "../types";
 
 type WorldObject = {
@@ -121,13 +122,14 @@ export class GameScene extends Phaser.Scene {
     this.player = createCourier(this, options.cosmetics.theme, options.colorblind).setDepth(10);
     this.player.setPosition(260, 340);
     const mission = options.mode === "mission" ? MISSIONS.find((item) => item.id === options.missionId) ?? MISSIONS[0] : undefined;
-    this.cargoName = mission ? CARGO[mission.cargo].name : options.mode === "daily" ? "Daily Dreamseeds" : "Courier's Choice";
-    this.objective = mission?.objective ?? (options.mode === "daily" ? "Daily: rescue a cloudling" : "Fly as far as the wind allows");
-    this.missionDistance = mission?.targetDistance ?? Infinity;
+    const seasonal = options.mode === "seasonal" ? getSeasonalLevel(options.seasonalId) : undefined;
+    this.cargoName = seasonal?.cargo ?? (mission ? CARGO[mission.cargo].name : options.mode === "daily" ? "Daily Dreamseeds" : "Courier's Choice");
+    this.objective = seasonal?.objective ?? mission?.objective ?? (options.mode === "daily" ? "Daily: rescue a cloudling" : "Fly as far as the wind allows");
+    this.missionDistance = seasonal?.targetDistance ?? mission?.targetDistance ?? Infinity;
     const isNight = mission?.weather === "night" || options.cosmetics.theme === "aurora";
     this.backdrop.forEach((node) => node.destroy());
-    this.backdrop = createBackdrop(this, isNight);
-    this.weather = createWeather(this, mission?.weather ?? (options.mode === "daily" ? "wind" : "sunrise"));
+    this.backdrop = createBackdrop(this, isNight, seasonal?.id);
+    this.weather = createWeather(this, seasonal?.weather ?? mission?.weather ?? (options.mode === "daily" ? "wind" : "sunrise"));
     if (options.ghost.length > 4) {
       this.ghost = createCourier(this, options.cosmetics.theme, options.colorblind).setAlpha(0.17).setScale(0.78).setDepth(7);
       this.ghost.setPosition(200, options.ghost[0]);
@@ -205,14 +207,14 @@ export class GameScene extends Phaser.Scene {
       emitGame("toast", "Rare cloudberry bloom! Bonus garden ahead.");
       gardenAudio.effect("weather");
     }
-    if (this.options.mode === "mission" && this.distance >= this.missionDistance) this.finish(true);
+    if ((this.options.mode === "mission" || this.options.mode === "seasonal") && this.distance >= this.missionDistance) this.finish(true);
     this.hudTimer += delta;
     if (this.hudTimer > 120) { this.emitHud(); this.hudTimer = 0; }
   }
 
   private driftBackdrop(delta: number): void {
     this.backdrop.slice(1).forEach((layer, index) => {
-      layer.x -= delta * (0.006 + index * 0.009);
+      layer.x -= delta * (0.009 + index * 0.014);
       if (layer.x < -230) layer.x += 230;
     });
     if (this.weather && !this.options?.reducedMotion) {
@@ -262,6 +264,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnDecoration(x: number, topY: number, bottomY: number, variant: number): void {
+    if (this.options?.seasonalId) {
+      const node = addSeasonalDecoration(this, x, variant % 2 ? topY + 42 : bottomY - 42, this.options.seasonalId, Math.floor(this.random() * 5)).setDepth(5);
+      this.objects.push({ node, kind: "decoration", width: 1, height: 1 });
+      return;
+    }
     const g = this.add.graphics({ x, y: 0 }).setDepth(3);
     if (variant === 0) {
       g.fillStyle(0xbde6e5, 0.6).fillRoundedRect(-18, topY - 4, 36, Math.min(150, bottomY - topY - 25), 14);

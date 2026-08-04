@@ -1,6 +1,10 @@
 export type ControlMode = "keyboard" | "touchpad" | "mobile";
-export type GameMode = "mission" | "endless" | "daily";
+export type GameMode = "mission" | "endless" | "daily" | "seasonal";
 export type Difficulty = "gentle" | "balanced" | "wild";
+export type SeasonalId = "halloween" | "july-fourth" | "christmas" | "spring-hop" | "new-year";
+export type NormalMusicId = "cloud-drift" | "rotor-rush" | "moonlit-mail";
+export type ChristmasMusicId = "jingle-bells" | "deck-the-halls" | "o-christmas-tree" | "we-wish-you" | "silent-night";
+export type MusicTrackId = NormalMusicId | ChristmasMusicId | "midnight-mischief" | "skyway-salute" | "petal-parade" | "midnight-countdown";
 export type CargoType = "sunseed" | "pollen" | "dew" | "cloudling" | "starbloom";
 export type PowerUpId = "shield" | "boost" | "prune" | "sunseed" | "magnet";
 
@@ -41,6 +45,8 @@ export interface SaveData {
   colorblind: boolean;
   volumes: { music: number; sfx: number; ambience: number; rotor: number };
   muted: boolean;
+  normalMusic: NormalMusicId;
+  christmasMusic: ChristmasMusicId;
   stars: Record<string, number>;
   restoredGardens: string[];
   highScores: Record<GameMode, number>;
@@ -58,6 +64,8 @@ export interface SaveData {
 export interface StartRunOptions {
   mode: GameMode;
   missionId?: string;
+  seasonalId?: SeasonalId;
+  musicTrack: MusicTrackId;
   controlMode: ControlMode;
   difficulty: Difficulty;
   reducedMotion: boolean;
@@ -69,4 +77,4 @@ export interface StartRunOptions {
   cosmetics: SaveData["equipped"];
 }
 
-export type AppScreen = "home" | "map" | "hangar" | "collection" | "achievements" | "settings" | "help" | "playing" | "paused" | "results";
+export type AppScreen = "home" | "map" | "seasonal" | "hangar" | "collection" | "achievements" | "settings" | "help" | "playing" | "paused" | "results";
