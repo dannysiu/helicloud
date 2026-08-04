@@ -4,8 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gardenAudio } from "./audio";
 import { ACHIEVEMENTS, CARGO, POWER_UPS, dateSeed } from "./config";
 import { emitGame, onGame } from "./events";
+import {
+  googleAuthMessage,
+  observeGooglePlayer,
+  signInGooglePlayer,
+  signOutGooglePlayer,
+  type GooglePlayer,
+} from "./googleAuth";
 import { CREATURES, MISSIONS, PLANTS } from "./missions";
-import { applyRun, DEFAULT_SAVE, exportSave, importSave, loadSave, writeSave } from "./save";
+import { applyRun, exportSave, importSave, loadSave, writeSave } from "./save";
 import type { AppScreen, ControlMode, Difficulty, GameMode, PowerUpId, RunSummary, SaveData, StartRunOptions } from "./types";
 
 type Hud = { score: number; distance: number; fruit: number; integrity: number; power: PowerUpId; charges: number; cargo: string; objective: string; wind: string };
@@ -37,7 +44,7 @@ function missionSeed(id: string): number {
 export default function GameShell() {
   const canvasHost = useRef<HTMLDivElement>(null);
   const gameRef = useRef<{ destroy: (removeCanvas: boolean, noReturn?: boolean) => void } | null>(null);
-  const [save, setSave] = useState<SaveData>(() => structuredClone(DEFAULT_SAVE));
+  const [save, setSave] = useState<SaveData>(loadSave);
   const [screen, setScreen] = useState<AppScreen>("home");
   const [loading, setLoading] = useState(7);
   const [loaded, setLoaded] = useState(false);
@@ -51,6 +58,9 @@ export default function GameShell() {
   const [saveCode, setSaveCode] = useState("");
   const [importMessage, setImportMessage] = useState("");
   const [settingsTab, setSettingsTab] = useState<"play" | "audio" | "access">("play");
+  const [googlePlayer, setGooglePlayer] = useState<GooglePlayer | null>(null);
+  const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "working">("loading");
+  const [authError, setAuthError] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const persist = useCallback((next: SaveData) => {
@@ -60,9 +70,25 @@ export default function GameShell() {
   }, []);
 
   useEffect(() => {
-    const localSave = loadSave();
-    setSave(localSave);
-    gardenAudio.configure(localSave);
+    let disposed = false;
+    let stopObserving: (() => void) | undefined;
+    observeGooglePlayer((player) => {
+      if (disposed) return;
+      setGooglePlayer(player);
+      setAuthStatus("ready");
+      setAuthError("");
+    }).then((stop) => {
+      if (disposed) stop();
+      else stopObserving = stop;
+    }).catch((error) => {
+      if (disposed) return;
+      setAuthStatus("ready");
+      setAuthError(googleAuthMessage(error));
+    });
+    return () => {
+      disposed = true;
+      stopObserving?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -86,6 +112,12 @@ export default function GameShell() {
     gardenAudio.configure(save);
   }, [save]);
 
+  const finishRun = useCallback((summary: RunSummary, ghost: number[]) => {
+    setResult(summary);
+    setSave((current) => applyRun(current, summary, ghost));
+    setScreen("results");
+  }, []);
+
   useEffect(() => {
     const showToast = (message: string) => {
       setToast(message);
@@ -102,14 +134,7 @@ export default function GameShell() {
       onGame<{ summary: RunSummary; ghost: number[] }>("crash", ({ summary, ghost }) => finishRun(summary, ghost)),
     ];
     return () => unsubs.forEach((fn) => fn());
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [save]);
-
-  const finishRun = (summary: RunSummary, ghost: number[]) => {
-    setResult(summary);
-    setSave((current) => applyRun(current, summary, ghost));
-    setScreen("results");
-  };
+  }, [finishRun]);
 
   const startRun = async (mode: GameMode, missionId?: string) => {
     await gardenAudio.unlock();
@@ -197,6 +222,29 @@ export default function GameShell() {
     }
   };
 
+  const signIn = async () => {
+    setAuthStatus("working");
+    setAuthError("");
+    try {
+      await signInGooglePlayer();
+    } catch (error) {
+      setAuthError(googleAuthMessage(error));
+      setAuthStatus("ready");
+    }
+  };
+
+  const signOut = async () => {
+    setAuthStatus("working");
+    setAuthError("");
+    try {
+      await signOutGooglePlayer();
+    } catch (error) {
+      setAuthError(googleAuthMessage(error));
+    } finally {
+      setAuthStatus("ready");
+    }
+  };
+
   const equip = (category: keyof SaveData["unlocks"], id: string) => {
     if (!save.unlocks[category].includes(id)) return;
     const equippedKey = category.slice(0, -1) as keyof SaveData["equipped"];
@@ -251,7 +299,23 @@ export default function GameShell() {
                 </div>
               </div>
               <aside className="side-menu paper-card">
-                <p className="eyebrow">Courier's desk</p>
+                <p className="eyebrow">Courier&apos;s desk</p>
+                <div className="account-panel" aria-live="polite">
+                  {googlePlayer ? (
+                    <>
+                      <span className="account-avatar" aria-hidden="true">{googlePlayer.displayName.charAt(0).toUpperCase()}</span>
+                      <span className="account-name"><b>{googlePlayer.displayName}</b><small>{googlePlayer.email}</small></span>
+                      <button className="account-action" onClick={signOut} disabled={authStatus === "working"}>Sign out</button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="google-mark" aria-hidden="true">G</span>
+                      <span className="account-name"><b>Courier account</b><small>Sign in with Gmail or Google</small></span>
+                      <button className="account-action google-action" onClick={signIn} disabled={authStatus !== "ready"}>{authStatus === "loading" ? "Loading…" : authStatus === "working" ? "Opening…" : "Sign in"}</button>
+                    </>
+                  )}
+                  {authError && <small className="account-error">{authError}</small>}
+                </div>
                 <button onClick={() => startRun("endless")}><span>∞</span><b>Endless skyway</b><small>Best {save.bestDistance.toLocaleString()} m</small></button>
                 <button onClick={() => startRun("daily")}><span>☼</span><b>Daily dream route</b><small>Same garden for everyone</small></button>
                 <button onClick={() => setScreen("hangar")}><span>⚙</span><b>Garden hangar</b><small>Bodies, pilots & trails</small></button>
@@ -364,7 +428,7 @@ export default function GameShell() {
             <button className="button primary" onClick={togglePause}>Keep flying</button>
             <div className="pause-actions"><button onClick={restart}>Restart route</button><button onClick={() => setModal("help")}>Flight help</button><button onClick={fullscreen}>Fullscreen</button></div>
             <p className="kicker">Change controls</p><div className="control-picker pause-picker">{CONTROLS.map((control) => <button key={control.id} className={save.controlMode === control.id ? "selected" : ""} onClick={() => setControl(control.id)}><span>{control.icon}</span>{control.name}</button>)}</div>
-            <button className="text-button danger" onClick={leaveRun}>Return to courier's desk</button>
+            <button className="text-button danger" onClick={leaveRun}>Return to courier&apos;s desk</button>
           </section>
         )}
 

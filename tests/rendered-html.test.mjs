@@ -45,7 +45,19 @@ test("ships the static deployment and customization surface", async () => {
   assert.match(game, /activatePower/);
   assert.match(config, /forgivingHitbox/);
   assert.match(readme, /GitHub Pages/);
+  assert.match(readme, /Google sign-in/);
+  assert.match(readme, /https:\/\/dannysiudata\.com\/helicloud\//);
   assert.match(assetGuide, /procedural artwork/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
   assert.doesNotMatch(`${game}${config}${readme}${assetGuide}`, /\bTODO\b/);
+});
+
+test("uses Google authentication without ChatGPT sign-in routes", async () => {
+  const [shell, auth] = await Promise.all([
+    readFile(new URL("../app/game/GameShell.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/googleAuth.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(shell, /Sign in with Gmail or Google/);
+  assert.match(auth, /GoogleAuthProvider/);
+  assert.doesNotMatch(`${shell}${auth}`, /signin-with-chatgpt|signout-with-chatgpt|oai-authenticated-user/);
 });

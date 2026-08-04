@@ -85,7 +85,8 @@ export class GameScene extends Phaser.Scene {
       this.keys.e.on("down", () => this.activatePower());
       this.keys.esc.on("down", () => {
         if (!this.playing) return;
-        this.paused ? emitGame("request-resume") : emitGame("request-pause");
+        if (this.paused) emitGame("request-resume");
+        else emitGame("request-pause");
       });
     }
     this.cleanup.push(
@@ -467,8 +468,11 @@ export class GameScene extends Phaser.Scene {
       seed: this.seed,
       duration: Math.round(this.runTime / 1000),
     };
-    completed ? gardenAudio.effect("delivery") : gardenAudio.effect("crash");
-    if (!this.options?.reducedMotion) completed ? this.cameras.main.flash(550, 255, 240, 180) : this.cameras.main.fade(400, 63, 55, 58);
+    gardenAudio.effect(completed ? "delivery" : "crash");
+    if (!this.options?.reducedMotion) {
+      if (completed) this.cameras.main.flash(550, 255, 240, 180);
+      else this.cameras.main.fade(400, 63, 55, 58);
+    }
     emitGame(completed ? "complete" : "crash", { summary, ghost: this.ghostTrack });
   }
 

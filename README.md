@@ -14,6 +14,7 @@ The project has no backend and stores progress locally in the browser. It includ
 - Keyboard/mouse, laptop touchpad, and mobile control modes saved to `localStorage`
 - Safe-area-aware portrait and landscape layouts, fullscreen, independent audio controls, reduced motion, colorblind-friendly indicators, difficulty settings, and screen-shake control
 - Exportable/importable local save data
+- Optional Google account sign-in through the site's existing Firebase Authentication project
 - Procedural fallback art loaded through an extensible asset manifest
 
 ## Project structure
@@ -69,6 +70,12 @@ The static site is written to `out/` and can be served by any static file host.
 4. Push to `main` or run the **Deploy Cloudgarden Courier to GitHub Pages** workflow manually.
 
 The workflow automatically computes the repository subpath, builds a static export, uploads `out/`, and deploys it. Repositories named `username.github.io` are handled without a subpath.
+
+For the `dannysiu/helicloud` repository, the configured custom-domain project URL is `https://dannysiudata.com/helicloud/`.
+
+## Google sign-in
+
+The courier desk offers optional **Sign in with Gmail or Google** using Firebase Authentication. It reuses the Firebase web app already configured for `dannysiudata.com`. Authentication identifies the current player but does not upload game progress: saves remain in that browser's local storage and can still be moved with the export/import tool.
 
 ## Balancing and content
 

@@ -71,6 +71,17 @@ p { line-height: 1.55; }
 .button.quiet { background: #fff9e8; }
 .side-menu { padding: 16px; }
 .side-menu .eyebrow { margin: 0 4px 8px; }
+.account-panel { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0 0 7px; padding: 8px; border-radius: 12px; background: rgba(255,249,232,.82); border: 1px solid rgba(41,71,64,.16); }
+.account-avatar, .google-mark { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1px solid rgba(41,71,64,.14); font-weight: 900; }
+.google-mark { color: #4285f4; font-family: Arial, sans-serif; font-size: 1rem; }
+.account-name { min-width: 0; line-height: 1.1; }
+.account-name b, .account-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-name b { font-family: var(--serif); font-size: .78rem; }
+.account-name small { margin-top: 3px; color: var(--ink-soft); font-size: .55rem; }
+.account-action { border: 1px solid rgba(41,71,64,.2); border-radius: 8px; padding: 7px 8px; background: #fff; color: var(--ink); font-size: .57rem; font-weight: 800; cursor: pointer; }
+.account-action:disabled { opacity: .55; cursor: wait; }
+.google-action { color: #234f92; border-color: rgba(66,133,244,.35); }
+.account-error { grid-column: 1 / -1; color: #9e4d47; font-size: .55rem; line-height: 1.25; }
 .side-menu > button { width: 100%; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; text-align: left; gap: 0 8px; border: 0; border-bottom: 1px dashed rgba(41,71,64,.2); background: transparent; padding: 9px 6px; cursor: pointer; border-radius: 10px; }
 .side-menu > button:hover { background: rgba(239,199,100,.18); }
 .side-menu > button > span { grid-row: 1 / 3; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #e7d6a9; font-size: 1.15rem; }
