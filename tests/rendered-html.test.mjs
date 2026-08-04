@@ -8,7 +8,14 @@ async function render() {
   const { default: worker } = await import(workerUrl.href);
   return worker.fetch(
     new Request("http://localhost/", { headers: { accept: "text/html" } }),
-    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    {
+      ASSETS: {
+        fetch: async () => new Response(
+          await readFile(new URL("../dist/client/index.html", import.meta.url)),
+          { headers: { "content-type": "text/html; charset=utf-8" } },
+        ),
+      },
+    },
     { waitUntil() {}, passThroughOnException() {} },
   );
 }
