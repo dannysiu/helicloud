@@ -19,6 +19,17 @@
 /.vinext/
 /out/
 
+# generated GitHub Pages bundle mirrored into the parent website
+/404.html
+/404/
+/__next.*.txt
+/_next/
+/_not-found/
+/assets/
+/index.html
+/index.txt
+/og.png
+
 # misc
 .DS_Store
 *.pem

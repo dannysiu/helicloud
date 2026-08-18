@@ -9,8 +9,13 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    "dist/**",
     "out/**",
     "build/**",
+    "404/**",
+    "_next/**",
+    "_not-found/**",
+    "assets/**",
     "next-env.d.ts",
   ]),
 ]);
